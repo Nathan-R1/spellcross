@@ -7,7 +7,7 @@ import { genCell } from '../../content/enemies';
 import { enemyTileSpeed, incomingHits, isLocked, turnEndFiring, pendingGroupSize, placementCells, previewPlacements, snapshot, upcomingGrid } from '../../engine/combat';
 import type { BattleState, Placement, Pos, Tile, TimedEvent, ViewSnapshot } from '../../engine/types';
 import { activeBattle, useStore } from '../../state/store';
-import { AbilityBar, Asset, HpBar, Modal, openStatus, openTile, Parts, TileIcon, TopBar, useLongPress, toolTint } from '../components/common';
+import { AbilityBar, Asset, HpBar, Modal, openStatus, openTile, Parts, TileIcon, TopBar, useLongPress, toolTint, WinConditions } from '../components/common';
 import { describeTile, placementStats, tileRef } from '../../content/describe';
 import { PatternGrid } from '../components/EnemyPattern';
 
@@ -172,6 +172,7 @@ export function BattleScreen() {
             </div>
             <div className="panel enemy-panel" role="button" aria-label={`${enemy.name}: hold for details`} {...enemyPress}>
               <b>{enemy.name}</b>
+              <WinConditions enemyId={battle.enemyId} />
               <PatternGrid rows={upcomingGrid(content, battle.enemyId, view.genPos)} cell={Math.max(6, Math.min(11, Math.floor(tile / 5)))} label="Coming next" />
               <div style={{ fontSize: 12 }}>On board <b>{view.enemyOnBoard}</b> · To come <b>{view.enemyToCome}</b></div>
               <div className="dim" style={{ fontSize: 11 }}>(hold for info)</div>
@@ -358,6 +359,7 @@ export function EnemyInfo({ enemyId, view, onClose }: { enemyId: string; view: V
         <Asset path={def.portrait} alt={def.name} size={64} color="#5a2a2a" />
         <div style={{ flex: 1 }}>
           <h2>{def.name} <span className="dim" style={{ fontSize: 14 }}>{def.tier}</span></h2>
+          <WinConditions enemyId={enemyId} />
           <div className="dim pattern-cap">Coming next (the bottom row drops in first)</div>
           <PatternGrid rows={upcomingGrid(content, enemyId, view.genPos)} cell={18} label="Coming next" />
           <div className="enemy-tile-counts">

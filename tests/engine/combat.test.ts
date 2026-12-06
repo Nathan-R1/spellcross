@@ -1,7 +1,7 @@
 // The combat rules (docs/combat.md, docs/tools.md, docs/enemies.md) on hand-drawn boards.
 
 import { content } from '../../src/content';
-import { createBattle, endTurn, incomingHits, isLocked, enemyTileSpeed, enemyToCome, findSets, pendingGroupSize, place, placeGroup, placementCells, playerMove, previewPlacements, startingGrid, turnEndFiring, upcomingGrid, useAbility } from '../../src/engine/combat';
+import { createBattle, endTurn, incomingHits, isLocked, enemyTileSpeed, enemyToCome, findSets, pendingGroupSize, place, placeGroup, placementCells, playerMove, previewPlacements, startingGrid, turnEndFiring, upcomingGrid, useAbility, winConditions } from '../../src/engine/combat';
 import { createPlayer } from '../../src/engine/run';
 import { at, F1, F2, makeBattle } from '../helpers';
 import type { BattleState } from '../../src/engine/types';
@@ -63,7 +63,7 @@ describe('tools', () => {
     // The board settles first: columns 0–2 fell one row, so the Worries and Stone are now on row 2.
     expect(r.state.board.cells.every((t) => t !== null)).toBe(true);
     r = place(r.state, { x: 0, y: 2 }, c);
-    // Worries at (0,2),(1,2) deleted, and the Stone at (2,2) (2 HP) breaks too.
+    // Worries at (0,2),(1,2) deleted, and the Stone at (2,2) (3 HP) breaks too.
     expect(r.state.board.cells.filter((t) => t?.kind === 'enemy').length).toBe(1);
     expect(r.state.board.cells.some((t) => t?.kind === 'blessing')).toBe(false);
     expect(r.state.phase).toBe('player');
@@ -82,8 +82,8 @@ describe('tools', () => {
     expect(r.state.pending.map((p) => [p.target.type, p.onDestroy?.kind])).toEqual([['anywhere', 'blessing'], ['anywhere', 'blessing'], ['anywhere', 'blessing']]);
     // Columns 0–2 fell one row before placing: the Worry is at (0,1), the Stone at (0,4).
     r = placeGroup(r.state, [{ x: 0, y: 1 }, { x: 0, y: 4 }, { x: 4, y: 4 }], c);
-    expect(at(r.state, 0, 1)).toMatchObject({ kind: 'blessing', hp: 2 }); // the Worry → a Stone
-    expect(at(r.state, 0, 4)).toMatchObject({ kind: 'blessing', hp: 1 }); // an existing Stone: cracked, no new Stone
+    expect(at(r.state, 0, 1)).toMatchObject({ kind: 'blessing', hp: 3 }); // the Worry → a Stone
+    expect(at(r.state, 0, 4)).toMatchObject({ kind: 'blessing', hp: 2 }); // an existing Stone: cracked, no new Stone
     expect(at(r.state, 4, 4)?.kind).toBe('blessing'); // a junk tile → a Stone, nothing falls
   });
 
@@ -172,7 +172,7 @@ describe('fruit', () => {
   it('Faithfulness +1 damage per hit; Patience +1 HP on placed Stones', () => {
     const s = makeBattle({ rows: base({ 7: 'WWsWsmsm' }), player: (p) => (p.tools[3].sockets = ['faithfulness', 'patience', null]) });
     const r = playerMove(s, { x: 2, y: 7 }, { x: 3, y: 7 }, c);
-    expect(r.state.pending[0]).toMatchObject({ target: { type: 'anywhere' }, damage: 2, onDestroy: { kind: 'blessing' }, onDestroyHp: 3 });
+    expect(r.state.pending[0]).toMatchObject({ target: { type: 'anywhere' }, damage: 2, onDestroy: { kind: 'blessing' }, onDestroyHp: 4 });
   });
 
   it('Gentleness: Sturdy tool tiles survive a Worry step', () => {
@@ -200,9 +200,12 @@ describe('enemy turn', () => {
     expect(r.state.movesLeft).toBe(3);
   });
 
-  it('a Stone stops a Worry for one turn (2 HP), then breaks', () => {
+  it('a Stone stops a Worry for two turns (3 HP), then breaks', () => {
     const s = makeBattle({ rows: base({ 1: 'Omsmsmsm' }) });
     let r = endTurn(s, c);
+    expect(at(r.state, 0, 0)?.kind).toBe('enemy');
+    expect(at(r.state, 0, 1)).toMatchObject({ kind: 'blessing', hp: 2 });
+    r = endTurn(r.state, c);
     expect(at(r.state, 0, 0)?.kind).toBe('enemy');
     expect(at(r.state, 0, 1)).toMatchObject({ kind: 'blessing', hp: 1 });
     r = endTurn(r.state, c);
@@ -356,30 +359,62 @@ describe('Depression and All Quiet', () => {
     expect(content.enemies.all_quiet.tier).toBe('elite');
   });
 
-  it("Depression doesn't move; at the end of the enemy turn one random tool or junk neighbour becomes Depression, never a Stone", () => {
+  it("Depression doesn't move; at the end of the enemy turn it deals 1 damage to a random tool, junk or blessing neighbour, and takes its place if it breaks", () => {
     const picked = new Set<string>();
     for (let seed = 1; seed <= 20; seed++) {
       const s = makeBattle({ rows: base({ 4: 'msmsOsms', 5: 'smsTDism', 6: 'msmsWsms' }), state: (x) => { x.rng = seed; } });
       const r = endTurn(s, c);
       expect(at(r.state, 4, 5)?.id).toBe('depression');
-      expect(at(r.state, 4, 4)?.kind).toBe('blessing');
+      // Neighbours: three 1 HP tools at (3,5), (5,5), (4,6), and the Stone above (4,4, a blessing with 3 HP).
       const turned = [[3, 5], [5, 5], [4, 6]].filter(([x, y]) => at(r.state, x, y)?.id === 'depression');
-      expect(turned).toHaveLength(1);
-      expect(at(r.state, turned[0][0], turned[0][1])?.hp).toBe(3);
-      picked.add(turned[0].join(','));
+      const stone = at(r.state, 4, 4)!;
+      expect(stone.id).toBe('stone'); // 1 damage never breaks a Stone
+      if (stone.hp === 2) {
+        expect(turned).toHaveLength(0);
+        picked.add('stone');
+      } else {
+        expect(turned).toHaveLength(1);
+        expect(at(r.state, turned[0][0], turned[0][1])?.hp).toBe(3);
+        expect(r.events.some((e) => e.event.type === 'created')).toBe(true);
+        picked.add(turned[0].join(','));
+      }
       expect(at(r.state, 2, 5)?.id).toBe('space'); // new Depression doesn't spread until next turn
-      expect(r.events.some((e) => e.event.type === 'created')).toBe(true);
     }
-    expect(picked.size).toBe(3); // it's random: over 20 seeds each neighbour gets picked
+    expect(picked.size).toBe(4); // it's random: over 20 seeds each neighbour gets picked
   });
 
-  it('two Depressions never pick the same tile in one turn', () => {
-    // Both touch the Thanksgiving at (4,5); the left one has no other choice, so the right one takes (6,5).
-    const s = makeBattle({ rows: base({ 4: 'msmOmOms', 5: 'smODTDsm', 6: 'msmOmOms' }) });
-    const r = endTurn(s, c);
-    expect(at(r.state, 4, 5)?.id).toBe('depression');
-    expect(at(r.state, 6, 5)?.id).toBe('depression');
-    expect(r.state.board.cells.filter((t) => t?.id === 'depression')).toHaveLength(4);
+  it('a Stone next to Depression takes three hits to break, then Depression takes its place', () => {
+    const s = makeBattle({ rows: base({ 4: 'msmsOsms', 5: 'smsODOsm', 6: 'msmsOsms' }) });
+    const r1 = endTurn(s, c);
+    const stones = (st: typeof s) => [[4, 4], [3, 5], [5, 5], [4, 6]].map(([x, y]) => at(st, x, y)!);
+    expect(stones(r1.state).filter((t) => t.id === 'stone' && t.hp === 2)).toHaveLength(1);
+    expect(stones(r1.state).some((t) => t.id === 'depression')).toBe(false);
+    // Keep hitting: within a few turns one Stone has taken three hits and turned.
+    let st = r1.state;
+    for (let k = 0; k < 6 && !stones(st).some((t) => t.id === 'depression'); k++) st = endTurn(st, c).state;
+    expect(stones(st).some((t) => t.id === 'depression')).toBe(true);
+  });
+
+  it('Depression breaks Community (1 HP) in one hit and takes its place', () => {
+    const picked = new Set<string>();
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = makeBattle({ rows: base({ 4: 'msmsOsms', 5: 'smsTDism', 6: 'msmsWsms' }), state: (x) => { x.rng = seed; } });
+      s.board.cells[4 * 8 + 4] = { uid: 999, kind: 'blessing', id: 'community', hp: 1, maxHp: 1 };
+      if (at(endTurn(s, c).state, 4, 4)?.id === 'depression') picked.add('community');
+    }
+    expect(picked.has('community')).toBe(true);
+  });
+
+  it('two Depressions never take the same tile in one turn', () => {
+    // Both touch the Thanksgiving at (4,5). Once one breaks it, it's Depression and the other picks something else:
+    // every turn exactly two tiles are hit (a 1 HP tile turns, or a Stone cracks).
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = makeBattle({ rows: base({ 4: 'msmOmOms', 5: 'smODTDsm', 6: 'msmOmOms' }), state: (x) => { x.rng = seed; } });
+      const r = endTurn(s, c);
+      const turned = r.state.board.cells.filter((t) => t?.id === 'depression').length - 2;
+      const cracked = r.state.board.cells.filter((t) => t?.id === 'stone' && t.hp === 2).length;
+      expect(turned + cracked).toBe(2);
+    }
   });
 
   it('Depression on the bottom row hits the player for 1 each enemy turn, and Block absorbs it', () => {
@@ -689,7 +724,7 @@ describe('Grief and The Long Night', () => {
     const s = makeBattle({ rows: base({ 4: 'smsYsmsm', 5: 'msmOmsms' }) });
     const r = endTurn(s, c);
     expect(at(r.state, 3, 4)?.id).toBe('grief');
-    expect(at(r.state, 3, 5)?.hp).toBe(1);
+    expect(at(r.state, 3, 5)?.hp).toBe(2);
   });
 
   it('the last Grief leaving wins the battle', () => {
@@ -753,5 +788,41 @@ describe('Stone', () => {
     const r = playerMove(s, { x: 2, y: 7 }, { x: 3, y: 7 }, c);
     expect([0, 1, 2].map((x) => at(r.state, x, 7)?.kind)).toEqual(['blessing', 'blessing', 'blessing']);
     expect(findSets(r.state)).toEqual([]);
+  });
+});
+
+describe('win conditions', () => {
+  it('fights default to Clear the Board; Bad Day is Survive 5 turns', () => {
+    expect(winConditions(content, 'harder_choices')).toEqual([{ type: 'clearBoard' }]);
+    expect(winConditions(content, 'bad_day')).toEqual([{ type: 'survive', turns: 5 }]);
+  });
+
+  it('Bad Day: a Worry row on top of the board, 8 more above it', () => {
+    const row = (r: (string | null)[]) => (r.every((x) => x === 'worry') ? 'W' : r.every((x) => x === null) ? '.' : '?');
+    expect(startingGrid(content, 'bad_day').map(row).join('')).toBe('W.......');
+    const p = createPlayer(content);
+    const { state } = createBattle({ player: p, enemyId: 'bad_day', loadout: ['t1', 't2', 't3'], seed: 7 }, content);
+    expect(state.board.cells.filter((t) => t?.kind === 'enemy')).toHaveLength(8);
+    expect(enemyToCome(state, content)).toBe(64);
+  });
+
+  it('Survive: you win at the end of turn 5 (after its enemy turn), not before', () => {
+    const p = createPlayer(content);
+    let s = createBattle({ player: p, enemyId: 'bad_day', loadout: ['t1', 't2', 't3'], seed: 7 }, content).state;
+    for (let turn = 1; turn <= 4; turn++) {
+      s = endTurn(s, content).state;
+      expect(s.outcome).toBeNull();
+      expect(s.round).toBe(turn + 1);
+    }
+    const r = endTurn(s, content);
+    expect(r.state.outcome).toBe('victory');
+    expect(r.events.some((e) => e.event.type === 'enemyTurn')).toBe(true); // the 5th enemy turn still happened
+  });
+
+  it('Survive only: an empty board does not win', () => {
+    const surviveOnly = { ...tc, enemies: { ...tc.enemies, harder_choices: { ...tc.enemies.harder_choices, winConditions: [{ type: 'survive' as const, turns: 4 }] } } };
+    const s = makeBattle({ rows: base({ 0: F1 }) }); // no enemy tiles
+    expect(endTurn(s, surviveOnly).state.outcome).toBeNull();
+    expect(endTurn(makeBattle({ rows: base({ 0: F1 }) }), tc).state.outcome).toBe('victory'); // Clear the Board does
   });
 });

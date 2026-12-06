@@ -83,7 +83,7 @@ describe('content validation', () => {
     expect(c.config.player).toMatchObject({ hp: 20, movesPerTurn: 3, maxAbilities: 5 });
     expect(c.config.board).toEqual({ width: 8, height: 8 });
     expect(c.config.loadoutSize).toBe(3);
-    expect(c.config.stoneHp).toBe(2);
+    expect(c.config.stoneHp).toBe(3);
     expect(c.config.pool.tools + c.config.pool.junk).toBeCloseTo(1);
   });
 });

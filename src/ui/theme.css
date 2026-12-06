@@ -279,6 +279,8 @@ h3 { font-size: calc(19px * var(--s)); }
 .pattern-totals { font-size: calc(13px * var(--s)); }
 .pattern-note { font-size: calc(11px * var(--s)); }
 .enemy-panel .pattern { margin: 2px 0; }
+.win-conditions { font-size: 12px; line-height: 1.25; }
+.win-conditions b { color: var(--gold); }
 
 
 /* Placement preview: damage each tile will take, ✕ on tiles that break, a faint Stone where the Word turns one. */

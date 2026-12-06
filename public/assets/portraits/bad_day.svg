@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Bad Day: a storm cloud raining down on a lone umbrella -->
+  <rect width="128" height="128" rx="10" fill="#33384a"/>
+  <path d="M0 104 Q64 96 128 104 V128 H0Z" fill="#2a3b2e"/>
+  <!-- rain -->
+  <g stroke="#9fb4d8" stroke-width="2.5" stroke-linecap="round" opacity=".85">
+    <path d="M22 52l-5 12M38 56l-5 12M54 54l-5 12M86 54l-5 12M102 56l-5 12M30 74l-5 12M96 76l-5 12M14 84l-5 12M112 82l-5 12"/>
+  </g>
+  <!-- storm cloud -->
+  <path d="M20 46 C10 46 8 30 22 28 C24 14 44 10 52 20 C60 8 84 10 86 26 C102 22 112 36 104 46Z" fill="#5a5f74" stroke="#22252f" stroke-width="2"/>
+  <path d="M68 44 L60 58 H70 L62 74" fill="none" stroke="#f2c14e" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- umbrella -->
+  <path d="M40 86 C42 70 86 70 88 86 C82 82 76 82 71 86 C68 82 60 82 57 86 C52 82 46 82 40 86Z" fill="#a8343a" stroke="#3b1214" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M64 86 V104 C64 109 58 109 58 104" fill="none" stroke="#2b1b0e" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

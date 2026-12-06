@@ -57,7 +57,7 @@ An effect is a verb with its own sub-properties. Sub-properties that don't apply
 | Effect | Sub-properties | Example |
 |---|---|---|
 | **Attack** | **Targets**, **Dmg**, **On destroy**, **Apply** (a tile status for each target that survives) | Prayer: Choose shape (the set's shape) · Dmg 3. Preaching: … Dmg 1 · Apply: [Locked]. Anoint: Choose shape (the set's shape) · Dmg 0 · Apply: +2 [Strengthen] |
-| **Create** | the tile (an icon, or random junk) and **where** (targets) | Depression: Create [Depression] on 1 random adjacent tool or junk |
+| **Create** | the tile (an icon, or random junk) and **where** (targets) | Greed: Create random junk on every adjacent tool |
 | **Gain** | what (**Block, Critical, Foresight, Moves, Courage**) and **how much**; **only in a line of 3+** (the tile must be in a straight row or column of 3+ tiles of its own kind, the same rule as a set, though it never forms one) | Thanksgiving: Gain: [Block], 1/tile. Community: Gain: [Block], 1 (only in a line of 3+) |
 | **Becomes** | the tile (Set formed only): the set's own tiles turn into it **in place** instead of clearing, so nothing falls into those cells. Supportive tiles pulled in still clear | Fellowship: Becomes [Community] |
 | **Clears self** | none: the set just clears | Parked tools |
@@ -126,7 +126,10 @@ Set formed:
 ```
 Depression                     HP 3/3 · Speed: 0
 On activate:
-  Create [Depression] on 1 random adjacent tool or junk
+  Attack
+    Targets: 1 random adjacent tool, junk or blessing
+    Dmg: 1
+    On destroy: Create [Depression]
 At bottom:
   Attack
     Targets: You
@@ -161,9 +164,9 @@ can be followed forever.
 | Space | 0 | none (never forms sets) |
 | Community (blessing) | 0 | End of turn: Gain Block, 1 (only in a line of 3+; Strengthen +1 per point, then cleared). Never forms sets |
 | Stone (blessing) | 0 | none (never forms sets) |
-| Worry | 1 (2 in Harder Choices) | Each step: Attack (the tile below · Dmg 1). At bottom: Attack (You · Dmg 1) |
+| Worry | 1 (2 in Harder Choices and Bad Day) | Each step: Attack (the tile below · Dmg 1). At bottom: Attack (You · Dmg 1) |
 | Greed | 2 | Each step: as Worry. On activate: Create random junk on every adjacent tool. At bottom: Attack (You · Dmg 1) |
-| Depression | 0 | On activate: Create [Depression] on 1 random adjacent tool or junk. At bottom: Attack (You · Dmg 1) |
+| Depression | 0 | On activate: Attack (1 random adjacent tool, junk or blessing · Dmg 1 · On destroy: Create [Depression]). At bottom: Attack (You · Dmg 1) |
 | Grief | 2 | Each step: as Worry. At bottom: Attack (You · Dmg 4), Remove self |
 
 ## 6. Adding something new

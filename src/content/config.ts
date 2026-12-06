@@ -14,7 +14,7 @@ export const config = {
   loadoutSize: 3,
   startingTools: ['anoint', 'prayer', 'thanksgiving', 'word', 'prophecy', 'worship', 'preaching', 'fellowship'],
   junk: ['time', 'space'],
-  stoneHp: 2,
+  stoneHp: 3,
   /** Foresight needed per +1 damage (and +1 Stone HP) on Truth tools. */
   foresightPerBonus: 3,
   /** Momentum per +1 Dmg on your next damage set (combat § 4.3). */

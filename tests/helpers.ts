@@ -30,7 +30,7 @@ const LETTER: Record<string, { kind: Tile['kind']; id: string; hp?: number }> = 
   F: { kind: 'tool', id: 't1' }, P: { kind: 'tool', id: 't2' }, T: { kind: 'tool', id: 't3' }, W: { kind: 'tool', id: 't4' }, R: { kind: 'tool', id: 't5' },
   V: { kind: 'tool', id: 't6' }, K: { kind: 'tool', id: 't7' }, A: { kind: 'tool', id: 't8' }, L: { kind: 'tool', id: 't9' },
   i: { kind: 'junk', id: 'time' }, s: { kind: 'junk', id: 'space' }, m: { kind: 'junk', id: 'mud' }, c: { kind: 'blessing', id: 'community' },
-  O: { kind: 'blessing', id: 'stone', hp: 2 }, X: { kind: 'enemy', id: 'worry' }, G: { kind: 'enemy', id: 'greed', hp: 3 },
+  O: { kind: 'blessing', id: 'stone', hp: 3 }, X: { kind: 'enemy', id: 'worry' }, G: { kind: 'enemy', id: 'greed', hp: 3 },
   D: { kind: 'enemy', id: 'depression', hp: 3 }, Y: { kind: 'enemy', id: 'grief', hp: 10 },
 };
 

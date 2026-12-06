@@ -6,7 +6,7 @@ import { PILLAR_NAME, ROLE_NAME } from '../../content/tools';
 import { suggestedLoadout } from '../../engine/run';
 import type { ToolInstance } from '../../engine/types';
 import { useStore } from '../../state/store';
-import { AbilityBar, Asset, EffectText, FruitIcon, Modal, PlayerStats, TopBar, useLongPress, toolTint } from '../components/common';
+import { AbilityBar, Asset, EffectText, FruitIcon, Modal, PlayerStats, TopBar, useLongPress, toolTint, WinConditions } from '../components/common';
 import { describeTile } from '../../content/describe';
 import { EnemyPatternPreview } from '../components/EnemyPattern';
 import { useUiScale } from '../scale';
@@ -43,6 +43,7 @@ export function BattlePrepScreen() {
             <Asset path={enemy.portrait} alt={enemy.name} size={Math.round(56 * s)} color="#5a2a2a" />
             <h2 style={{ margin: 0 }}>{enemy.name}</h2>
           </div>
+          <WinConditions enemyId={enemyId} />
           <EnemyPatternPreview enemyId={enemyId} cell={Math.round(9 * s)} />
         </div>
         <div className="panel prep-col">

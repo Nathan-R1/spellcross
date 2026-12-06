@@ -14,7 +14,7 @@ import { blessings as BLESSINGS, junk as JUNK } from '../content/tools';
 import { createRng, type Rng } from './rng';
 import type {
   Amount, BattleEvent, Gainable, Targets, BattleResult, BattleState, BattleTool, Board, Effect, FruitId, Placement, PlacementTarget, Player, Pos, Tile, TileDef, TileRef, TileStatus, TimedEvent,
-  ToolInstance, ViewSnapshot,
+  ToolInstance, ViewSnapshot, WinCondition,
 } from './types';
 
 export interface BattleSetup {
@@ -586,10 +586,15 @@ function applyNow(ctx: Ctx, e: Effect, at: Pos | null): string[] {
     }
     const b = s.board;
     const cells = gameTargets(ctx, e.targets, at).map((i) => ({ x: i % b.width, y: Math.floor(i / b.width) }));
+    const created: number[] = [];
     for (const q of damageAt(ctx, cells, e.dmg)) {
       const t = e.onDestroy && createTile(ctx, e.onDestroy);
-      if (t) s.board.cells[idx(b, q.x, q.y)] = t;
+      if (t) {
+        s.board.cells[idx(b, q.x, q.y)] = t;
+        created.push(t.uid);
+      }
     }
+    if (created.length) emit(ctx, { type: 'created', uids: created });
     return [];
   }
   if (e.type === 'removeSelf') {
@@ -650,10 +655,28 @@ function damageAt(ctx: Ctx, positions: Pos[], amount: number): Pos[] {
   return out;
 }
 
+/** The fight's win conditions (Clear the Board unless the enemy says otherwise). */
+export const winConditions = (c: Content, enemyId: string): WinCondition[] =>
+  c.enemies[enemyId]?.winConditions ?? [{ type: 'clearBoard' }];
+
+/** Clear the Board: checked whenever the board settles. */
 function checkVictory(ctx: Ctx): boolean {
   const { s } = ctx;
   if (s.outcome) return true;
-  if (enemyCount(s.board) > 0) return false;
+  if (!winConditions(ctx.c, s.enemyId).some((w) => w.type === 'clearBoard') || enemyCount(s.board) > 0) return false;
+  return win(ctx);
+}
+
+/** Survive: checked at the end of each enemy turn. */
+function checkSurvived(ctx: Ctx): boolean {
+  const { s } = ctx;
+  if (s.outcome) return true;
+  if (!winConditions(ctx.c, s.enemyId).some((w) => w.type === 'survive' && s.round >= w.turns)) return false;
+  return win(ctx);
+}
+
+function win(ctx: Ctx): boolean {
+  const { s } = ctx;
   s.outcome = 'victory';
   s.phase = 'over';
   s.pending = [];
@@ -760,6 +783,8 @@ function proceed(ctx: Ctx) {
       case 'enemy':
         activateEnemies(ctx);
         if (s.outcome) return;
+        settle(ctx);
+        if (checkSurvived(ctx)) return;
         s.stage = 'newTurn';
         break;
       case 'newTurn':

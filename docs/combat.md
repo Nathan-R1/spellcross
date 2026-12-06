@@ -40,7 +40,7 @@ Numbers marked *(tune)* are starting values for playtesting.
 |---|---|---|---|
 | **Tool** | Prayer, Thanksgiving, The Word, Prophecy, Worship, Preaching, Anoint | Yes: 3+ of the same tool | The effect triggers when the set clears ([tools.md](tools.md)) |
 | **Junk** | Time, Space | Time: 3+ Time. **Space never matches** | Time has a small effect. Space is inert: only damage clears it, and it breaks lines like an enemy tile |
-| **Blessing** | Stone, Community | **Never**: only damage clears it, like Space | Only your tools make them (the Word: Stone; Fellowship: Community), never the pool. They're yours: junk-only effects (Worship) skip them. Stone: 2 HP, blocks enemy tiles (§4.2). Break lines like Space |
+| **Blessing** | Stone, Community | **Never**: only damage clears it, like Space | Only your tools make them (the Word: Stone; Fellowship: Community), never the pool. They're yours: junk-only effects (Worship) skip them. Stone: 3 HP, blocks enemy tiles (§4.2). Break lines like Space |
 | **Enemy** | Worry | **Never** | Blocks lines. Destroyed by damage, or transformed into a Stone by the Word (§5) |
 
 Different kinds never match each other. An enemy tile or a Space in the middle of a line breaks the line.
@@ -49,7 +49,7 @@ Different kinds never match each other. An enemy tile or a Space in the middle o
 
 There's no "remove" effect, only **damage**:
 
-- **Every tile has HP.** Tools, junk and Worries have **1 HP**. Stones have **2 HP**. Later enemy tiles will
+- **Every tile has HP.** Tools, junk and Worries have **1 HP**. Stones have **3 HP**. Later enemy tiles will
   have more.
 - **Damage ≥ remaining HP → the tile is deleted.** Otherwise it loses that much HP and stays where it is.
   Deleted tiles never trigger their own effects. Damage doesn't heal back.
@@ -172,12 +172,12 @@ the next generated tile into that column.
 
 ### 4.2 Stones
 
-Stones have **2 HP**. They fall with gravity and can be swapped. They **never form sets**: only damage clears them,
+Stones have **3 HP** (2 until 2026-12-07). They fall with gravity and can be swapped. They **never form sets**: only damage clears them,
 like Space. (Until 2026-11-25, 3+ Stones in a line matched and cleared.)
 
-Against a Worry, the first step leaves the Stone at 1 HP and stops the Worry for that turn. The second step
-deletes it, and the Worry moves into its cell. So a Stone holds a Worry back for one turn and protects the tile
-below it for two. The same 2 HP means a Time hit or a Word pick (1 damage) only cracks a Stone, while Prayer (3 damage) breaks it.
+Against a Worry, each step deals the Stone 1 damage and stops the Worry for that turn: 3 HP → 2 → 1. The third
+step deletes it, and the Worry moves into its cell. So a Stone holds a Worry back for two turns and protects the tile
+below it for three. The same 3 HP means a Time hit or a Word pick (1 damage) only cracks a Stone, while Prayer (3 damage) breaks it.
 
 ### 4.3 Damage and Block
 
@@ -255,7 +255,7 @@ A Time set: **pick 1 tile** anywhere, including an enemy tile. It takes **1 dama
 
 - If the hit **deletes** the tile, a full-HP **Stone** takes its place. It's a transformation, so nothing falls.
   On an **enemy tile**, the Worry becomes a Stone, which counts towards victory.
-- If the tile **survives** (e.g. a Stone, which has 2 HP), it just takes the damage, and no Stone appears.
+- If the tile **survives** (e.g. a Stone, which has 3 HP), it just takes the damage, and no Stone appears.
 
 ### 5.4 Abilities
 
@@ -264,8 +264,16 @@ tile under it takes damage. All of them are damage (§1.2).
 
 ## 6. Winning and losing
 
-- **Victory:** the moment the enemy has **no tiles left on the board**, even mid-cascade, and even if its
-  generator still has enemy rows to come.
+- **Victory:** the moment you meet any one of the fight's **win conditions**. They're shown under the enemy's
+  name (on the prep screen, the enemy panel and the enemy popup) as "Name - rule":
+
+  | Win condition | Rule | Checked |
+  |---|---|---|
+  | **Clear the Board** (the default) | No enemy tiles remaining on the board | Whenever the board settles, even mid-cascade, and even if the generator still has enemy rows to come |
+  | **Survive** (N turns) | At the end of N turns you win | At the end of turn N's enemy turn, so you must survive that enemy turn too |
+
+  A fight lists its win conditions in `winConditions` (default: Clear the Board only). A fight with only
+  Survive is not won by clearing the board: you keep playing until the turn count is reached.
 - **Defeat:** Courage reaches 0.
 - **Both at once:** victory wins.
 - After either one, the result screen shows and you return to where the battle started from: the map in a

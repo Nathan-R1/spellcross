@@ -46,7 +46,7 @@ Claims and clashes for On activate are in [tile-effects § 3.3](tile-effects.md#
 | | |
 |---|---|
 | HP | 1 |
-| Speed | 1 (2 in Harder Choices) |
+| Speed | 1 (2 in Harder Choices and Bad Day) |
 | Each step | Dmg 1 to the tile below, and moves in if it breaks. If the tile survives (a full-HP Stone), the Worry stays. Another enemy tile below blocks it, with no damage |
 | On activate | (none) |
 | At bottom | Dmg 1 to you, and it stays |
@@ -70,7 +70,7 @@ Claims and clashes for On activate are in [tile-effects § 3.3](tile-effects.md#
 | HP | 3 |
 | Speed | 0: it never moves itself (but falls with gravity like any tile) |
 | Each step | (hidden) |
-| On activate | Create [Depression] on **1 random adjacent tool or junk**. Depressions pick in reading order (top-left first), and a tile already picked this turn isn't available, so each one converts a different tile. Stones and enemy tiles are never picked. A tile that changed this turn doesn't spread until next turn. On a tile both a Greed and a Depression pick, Depression wins |
+| On activate | Attack **1 random adjacent tool, junk or blessing** for **1 damage**; if it breaks, **Depression takes its place** (On destroy: Create [Depression]). Tools, junk and Community (1 HP) turn in one hit; a Stone (3 HP) cracks and takes three hits to turn. Depressions act in reading order (top-left first) and each picks from its neighbours as they are then, so once a tile has turned, the next Depression can't pick it; two Depressions next to the same Stone can both hit it. Enemy tiles are never picked. A tile that turned this turn doesn't spread until next turn. Greed's junk is created first, so Depression can then hit that junk |
 | At bottom | Dmg 1 to you (once per enemy turn) |
 | Art | `tools/dud/depression.png`: a grey-white puddle (the slime art recoloured) |
 
@@ -141,6 +141,19 @@ Actions repeat in a fixed cycle and must be visible ahead of time ("Next: …" o
 
 You win the moment no Worries are on the board, even if more are still to come
 ([combat § 6](combat.md#6-winning-and-losing)).
+
+### Bad Day
+
+| | |
+|---|---|
+| Generator | Rows 1–7 normal. Rows **8–16**: Worry rows (the board's top row, then 8 rows waiting above it). Then normal forever |
+| On the board at the start | 8 Worries: the top row of the board |
+| Speed | **Worries here take 2 steps** per enemy turn (`tileSpeed: { worry: 2 }`) |
+| Total | **9 Worry rows = 72 Worries** (8 on the board, 64 to come) |
+| Win condition | **Survive - At the end of 5 turns you win** (not Clear the Board: see [combat § 6](combat.md#6-winning-and-losing)) |
+| Actions | None |
+| Reward *(tune)* | 20–30 Talents, 25% chance of a fruit (normal tier) |
+| Portrait | `portraits/bad_day.svg` (a storm cloud raining on an umbrella) |
 
 ### Financial Stress
 
@@ -216,7 +229,9 @@ interface EnemyDef {
   portrait: string;
   generator: GeneratedRow[]; // bottom of the board upwards; normal forever after the end
   actions: EnemyAction[];    // default []
+  winConditions?: WinCondition[]; // any one wins; default [{ type: 'clearBoard' }] (combat.md § 6)
 }
+type WinCondition = { type: 'clearBoard' } | { type: 'survive'; turns: number };
 ```
 
 **Validation** (content tests):

@@ -1,6 +1,6 @@
 // Enemies and enemy tiles (docs/enemies.md). An enemy is its generator: rows the board is built and refilled from.
 
-import type { Effect, EnemyDef, EnemyTileDef, GeneratedRow } from '../engine/types';
+import type { Effect, EnemyDef, EnemyTileDef, GeneratedRow, WinCondition } from '../engine/types';
 
 /** The enemy tile id generated row `row` puts in column `x`, or null for a normal cell. */
 export function genCell(row: GeneratedRow | undefined, x: number): string | null {
@@ -30,7 +30,8 @@ export const enemyTiles: Record<string, EnemyTileDef> = {
   depression: {
     id: 'depression', name: 'Depression', icon: 'tools/dud/depression.png', color: '#3b4a5c', hp: 3, speed: 0, description: '',
     triggers: {
-      onActivate: [{ type: 'create', what: { kind: 'enemy', id: 'depression' }, targets: { type: 'adjacent', pick: 1, filter: ['tool', 'junk'] } }],
+      // 1 damage to a random neighbour; if it breaks, Depression takes its place (Stones, 3 HP, take three hits).
+      onActivate: [{ type: 'attack', targets: { type: 'adjacent', pick: 1, filter: ['tool', 'junk', 'blessing'] }, dmg: 1, onDestroy: { kind: 'enemy', id: 'depression' } }],
       atBottom: HIT_YOU,
     },
   },
@@ -64,6 +65,15 @@ export const enemies: Record<string, EnemyDef> = {
     generator: [W('worry'), W('worry'), N, N, N, N, W('worry'), W('worry')],
     tileSpeed: { worry: 2 },
   },
+  bad_day: {
+    id: 'bad_day', name: 'Bad Day', tier: 'normal', portrait: 'portraits/bad_day.svg', talents: [20, 30],
+    description: 'A Worry row across the top of the board (row 8) and 8 more Worry rows above it: 72 Worries in all, 8 on the board at the start. '
+      + 'Worries here take 2 steps per enemy turn. Survive 5 turns to win.',
+    // Rows 1–7 normal. Rows 8–16 Worry: the top row of the board, then 8 rows waiting above it.
+    generator: [N, N, N, N, N, N, N, ...Array<GeneratedRow>(9).fill(W('worry'))],
+    tileSpeed: { worry: 2 },
+    winConditions: [{ type: 'survive', turns: 5 }],
+  },
   financial_stress: {
     id: 'financial_stress', name: 'Financial Stress', tier: 'normal', portrait: 'portraits/financial_stress.svg', talents: [25, 40],
     description: 'Worry down both edge columns from row 7 to row 16 (20 Worries; 4 start on the board) and 12 Greed in a 4×3 block on rows 8 to 10 (4 start on the top row of the board): 32 enemy tiles in all.',
@@ -85,6 +95,14 @@ export const enemies: Record<string, EnemyDef> = {
     generator: [N, N, N, N, N, N, N, W('grief'), N, N, N, N, N, N, N, W('grief')],
   },
 };
+
+/** A win condition's name and rule, as shown under the enemy. */
+export function describeWinCondition(w: WinCondition): { name: string; text: string } {
+  switch (w.type) {
+    case 'clearBoard': return { name: 'Clear the Board', text: 'No enemy tiles remaining on the board' };
+    case 'survive': return { name: 'Survive', text: `At the end of ${w.turns} turns you win` };
+  }
+}
 
 /** Total enemy tiles a generator will ever produce (for the setup description check). */
 export const generatorEnemyTiles = (e: EnemyDef, width = 8) =>

@@ -247,7 +247,7 @@ swap and break lines like any tile, and a damaged one shows a crack.
 
 | Blessing | Made by | Effect |
 |---|---|---|
-| **Stone** | The Word | None. 2 HP: blocks Worries (below) |
+| **Stone** | The Word | None. 3 HP: blocks Worries (below) |
 | **Community** | Fellowship | End of turn: **+1 Block** per Community tile in a line of 3+ ([Fellowship](#fellowship)) |
 
 ### Stone

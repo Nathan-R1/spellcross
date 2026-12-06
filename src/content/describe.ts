@@ -35,7 +35,11 @@ export const TRIGGER_LABEL: Record<TriggerId, string> = {
 const GAIN_LABEL: Record<Gainable, string> = { block: 'Block', critical: 'Critical', foresight: 'Foresight', moves: 'Moves', courage: 'Courage' };
 const KIND_WORD: Record<TileKind, string> = { tool: 'tool', junk: 'junk', blessing: 'blessing', enemy: 'enemy tile' };
 /** "junk", "tool or blessing". */
-const kindsText = (kinds: TileKind[]) => kinds.map((k) => KIND_WORD[k]).join(' or ');
+/** "tool", "tool or junk", "tool, junk or blessing". */
+const kindsText = (kinds: TileKind[]) => {
+  const words = kinds.map((k) => KIND_WORD[k]);
+  return words.length > 1 ? `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}` : words.join('');
+};
 /** ", junk only" for a filtered shape, or nothing. */
 const onlyText = (filter?: TileKind[]) => (filter ? `, ${kindsText(filter)} only` : '');
 

@@ -169,6 +169,13 @@ export type EnemyTileDef = TileDef;
  */
 export type GeneratedRow = 'normal' | { tile: string } | { cells: (string | null)[] };
 
+/**
+ * How a fight is won (docs/combat.md § 6). A fight can have several: meeting any one of them wins it.
+ *   clearBoard: no enemy tiles remain on the board.
+ *   survive: you are still standing at the end of turn `turns` (after that turn's enemy turn).
+ */
+export type WinCondition = { type: 'clearBoard' } | { type: 'survive'; turns: number };
+
 export interface EnemyDef {
   id: EnemyId;
   name: string;
@@ -180,6 +187,8 @@ export interface EnemyDef {
   generator: GeneratedRow[];
   /** Speed overrides for this fight's enemy tiles (steps per enemy turn), e.g. faster Worries. */
   tileSpeed?: Partial<Record<string, number>>;
+  /** How this fight is won; any one is enough. Default: Clear the Board. */
+  winConditions?: WinCondition[];
   talents: [number, number];
 }
 

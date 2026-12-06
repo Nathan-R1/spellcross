@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { createPortal } from 'react-dom';
 import { content, assetExists } from '../../content';
 import { describeAbility, describeTile, isStatusRef, type AttrPart, type AttrRow, type TileRef } from '../../content/describe';
+import { describeWinCondition } from '../../content/enemies';
+import { winConditions } from '../../engine/combat';
 import type { BattleState, FruitId, Tile } from '../../engine/types';
 import { activeBattle, useStore } from '../../state/store';
 import { enterFullscreen, exitFullscreen, fullscreenSupport, isFullscreen, onFullscreenChange } from '../fullscreen';
@@ -343,4 +345,16 @@ export function useNow(intervalMs: number) {
     return () => window.clearInterval(id);
   }, [intervalMs]);
   return now;
+}
+
+/** The fight's win conditions, shown under the enemy's name: "Name - rule" per line. */
+export function WinConditions({ enemyId }: { enemyId: string }) {
+  return (
+    <div className="win-conditions">
+      {winConditions(content, enemyId).map((w, i) => {
+        const d = describeWinCondition(w);
+        return <div key={i}><b>{d.name}</b> - {d.text}</div>;
+      })}
+    </div>
+  );
 }

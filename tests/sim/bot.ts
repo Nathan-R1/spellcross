@@ -1,8 +1,12 @@
 // The balance bot: a human-like player shared by the sims. It picks swaps by the sets they make right away (it
 // can't see random refills) and doesn't plan ahead.
 //
+// It knows the fight's win conditions. With Clear the Board it wants enemy HP gone. In a Survive-only fight it is
+// stalling: damage to enemy tiles is worth nothing in itself, only the hits it stops; kills that don't stop a hit
+// cost a little when they drop the enemy tiles above closer; and looking ahead stops at the last turn to survive.
+//
 // Every swap is scored in one currency:
-// - Damage: DMG_W per HP of damage actually dealt to enemy tiles. Overkill counts for nothing, so 9 damage on three
+// - Damage (Clear the Board only): DMG_W per HP of damage actually dealt to enemy tiles. Overkill counts for nothing, so 9 damage on three
 //   1 HP tiles is 3 HP, the same as one 3 HP tile. Shapes are tried at every spot they fit, so a horizontal set that
 //   lines up with one enemy tile is worth less than a vertical one that lines up with three.
 // - Defence: BLOCK_W per point of this enemy turn's damage that would get past your Block and is avoided, whether by
@@ -14,7 +18,7 @@
 //   line you needed this turn loses that Block.
 // The same scores aim the placements, so the bot plays where it scored.
 import { content, type Content } from '../../src/content';
-import { endTurn, enemyTileSpeed, findSets, inLineCells, isLocked, pendingGroupSize, placeGroup, placementCells, playerMove, tileAt, turnEndFiring } from '../../src/engine/combat';
+import { endTurn, enemyTileSpeed, winConditions, findSets, inLineCells, isLocked, pendingGroupSize, placeGroup, placementCells, playerMove, tileAt, turnEndFiring } from '../../src/engine/combat';
 import type { BattleState, Board, Placement, Pos, Tile, TimedEvent } from '../../src/engine/types';
 
 type FoundSet = ReturnType<typeof findSets>[number];
@@ -28,6 +32,17 @@ const BLOCK_W = 4;
 const JUNK_W = 1.5;
 /** How many coming enemy turns Fellowship looks ahead. */
 const LOOKAHEAD = 4;
+
+/**
+ * How much Block on each coming enemy turn after this one is worth to Fellowship, [the next, …]: 0.7 per turn
+ * further off, or, in a Survive-only fight, fully up to the last turn you must survive and nothing after it.
+ */
+function laterWeights(s: BattleState, c: Content): number[] {
+  const wins = winConditions(c, s.enemyId);
+  const survive = wins.filter((w) => w.type === 'survive').map((w) => w.turns);
+  const left = !wins.some((w) => w.type === 'clearBoard') && survive.length ? Math.min(...survive) - s.round : Infinity;
+  return Array.from({ length: LOOKAHEAD - 1 }, (_, k) => (k >= left ? 0 : Number.isFinite(left) ? 1 : 0.7 ** (k + 1)));
+}
 
 type SetEffect = NonNullable<Content['tools'][string]['triggers']['setFormed']>[number];
 /** Whether an Attack can hurt enemy tiles: no filter, or one that includes them (Worship's square is Junk only). */
@@ -123,6 +138,8 @@ interface Outlook {
   need: number;
   /** Value of 1 Block point beyond what's needed: it becomes Momentum. */
   momentumPoint: number;
+  /** Value of 1 HP of damage to an enemy tile in itself: DMG_W, or 0 when only Survive wins (stalling). */
+  dmgW: number;
 }
 
 function outlook(s: BattleState, c: Content): Outlook {
@@ -136,10 +153,11 @@ function outlook(s: BattleState, c: Content): Outlook {
   const incoming = [...threat.values()].reduce((a, b) => a + b, 0);
   const cover = s.player.block + communityBlock(s, s.board, c);
   const share = momentumShare(s, c);
+  const dmgW = winConditions(c, s.enemyId).some((w) => w.type === 'clearBoard') ? DMG_W : 0;
   // Momentum: a damage set's DMG_W per point of bonus, scaled by how often the bonus matters. Worthless (a small cost
-  // for spending the tiles) when every hit already kills.
-  const momentumPoint = share > 0 ? (DMG_W / c.config.momentumPerBonus) * share : -0.5;
-  return { c, threat, soon, incoming, cover, need: Math.max(0, incoming - cover), momentumPoint };
+  // for spending the tiles) when every hit already kills, or when damage is worthless in itself (stalling).
+  const momentumPoint = share > 0 && dmgW > 0 ? (dmgW / c.config.momentumPerBonus) * share : -0.5;
+  return { c, threat, soon, incoming, cover, need: Math.max(0, incoming - cover), momentumPoint, dmgW };
 }
 
 /** Value of gaining `n` Block when `need` of the coming hit isn't covered yet. */
@@ -184,8 +202,12 @@ function aim(o: Outlook, s: BattleState, pl: Placement, n: number): { targets: P
     if (hp(t) <= 0) return 0;
     const dmg = pl.damage * hits;
     if (t.kind === 'enemy') {
-      let v = DMG_W * Math.min(dmg, hp(t));
-      if (dmg >= hp(t)) v += dangerValue(o, t);
+      let v = o.dmgW * Math.min(dmg, hp(t));
+      if (dmg >= hp(t)) {
+        v += dangerValue(o, t);
+        // Stalling: a kill that isn't stopping a hit only drops the enemy tiles above it closer.
+        if (o.dmgW === 0 && !o.threat.has(t.uid) && enemyAbove(b, x, y)) v -= 1;
+      }
       else if (pl.apply === 'locked' && !locked.has(t.uid)) v += dangerValue(o, t) + 0.25 * BLOCK_W * (o.soon.get(t.uid) ?? 0);
       return v;
     }
@@ -336,7 +358,8 @@ export function botMove(s: BattleState, rnd: () => number, c: Content = content,
   const byTurn = incomingByTurn(s, c);
   // Fellowship: Community gives Block every turn its line holds, so it's only worth the board space when hits are
   // coming on two or more turns.
-  const longHaul = byTurn.filter((d) => d > 0).length >= 2;
+  const later = laterWeights(s, c);
+  const longHaul = byTurn.filter((d, k) => d > 0 && (k === 0 || later[k - 1] > 0)).length >= 2;
   const communityNow = communityBlock(s, s.board, c);
   let best: [Pos, Pos] | null = null, bestV = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (const [dx, dy] of [[1, 0], [0, 1]]) {
@@ -365,7 +388,7 @@ export function botMove(s: BattleState, rnd: () => number, c: Content = content,
     v += BLOCK_W * (o.need - needAfter) + blockValue(o, block, needAfter);
     // Community's later turns: worth Block each turn hits come, less the further off; clutter otherwise.
     if (newCommunity) {
-      v += longHaul ? byTurn.slice(1).reduce((sum, d, k) => sum + BLOCK_W * Math.min(newCommunity, d) * 0.7 ** (k + 1), 0) : -0.5 * newCommunity;
+      v += longHaul ? byTurn.slice(1).reduce((sum, d, k) => sum + BLOCK_W * Math.min(newCommunity, d) * later[k], 0) : -0.5 * newCommunity;
     }
     // Pushing an enemy tile up (it was below its partner) buys time.
     if (dy === 1 && b.kind === 'enemy' && a.kind !== 'enemy') v += (y + 2) / 3;
