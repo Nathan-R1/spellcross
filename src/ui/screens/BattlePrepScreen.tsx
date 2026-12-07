@@ -8,7 +8,7 @@ import type { ToolInstance } from '../../engine/types';
 import { useStore } from '../../state/store';
 import { AbilityBar, Asset, EffectText, FruitIcon, Modal, PlayerStats, TopBar, useLongPress, toolTint, WinConditions } from '../components/common';
 import { describeTile } from '../../content/describe';
-import { EnemyPatternPreview } from '../components/EnemyPattern';
+import { EnemyPatternPreview, EnemyTileTotals } from '../components/EnemyPattern';
 import { useUiScale } from '../scale';
 
 export function BattlePrepScreen() {
@@ -45,6 +45,7 @@ export function BattlePrepScreen() {
           </div>
           <WinConditions enemyId={enemyId} />
           <EnemyPatternPreview enemyId={enemyId} cell={Math.round(9 * s)} />
+          <EnemyTileTotals enemyId={enemyId} size={Math.round(30 * s)} />
         </div>
         <div className="panel prep-col">
           <b className="prep-heading">Choose {size} tools ({loadout.length}/{size}). Hold one for details.</b>

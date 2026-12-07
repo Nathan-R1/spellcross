@@ -10,6 +10,7 @@ import { activeBattle, useStore } from '../../state/store';
 import { AbilityBar, Asset, HpBar, Modal, openStatus, openTile, Parts, TileIcon, TopBar, useLongPress, toolTint, WinConditions } from '../components/common';
 import { describeTile, placementStats, tileRef } from '../../content/describe';
 import { PatternGrid } from '../components/EnemyPattern';
+import { useUiScale } from '../scale';
 
 const DURATION: Record<TimedEvent['event']['type'], number> = {
   swapped: 200, matched: 280, effect: 420, damaged: 260, removed: 260, collapsed: 260, shining: 320, enemyStep: 160,
@@ -66,6 +67,7 @@ export function BattleScreen() {
     return () => ro.disconnect();
   }, []);
   const { tile, wide } = layout;
+  const s = useUiScale();
 
   // Effect log line (kept by the store) and floaters on the player panel.
   const log = playback.log;
@@ -167,15 +169,15 @@ export function BattleScreen() {
                 {Array.from({ length: maxMoves }, (_, i) => <i key={i} className={i < view.movesLeft ? '' : 'used'} />)}
               </div>
               <AbilityBar onTrigger={(i) => ability(i)} />
-              <button className="btn end-turn" disabled={busy || battle.phase !== 'player'} onClick={endTurn}>End Turn</button>
+              <button className="btn end-turn" disabled={busy || battle.phase !== 'player'} onClick={endTurn}>End Turn {view.round}</button>
               {floaters.map((f) => <div key={f.id} className={`floater ${f.cls}`}>{f.text}</div>)}
             </div>
             <div className="panel enemy-panel" role="button" aria-label={`${enemy.name}: hold for details`} {...enemyPress}>
               <b>{enemy.name}</b>
               <WinConditions enemyId={battle.enemyId} />
-              <PatternGrid rows={upcomingGrid(content, battle.enemyId, view.genPos)} cell={Math.max(6, Math.min(11, Math.floor(tile / 5)))} label="Coming next" />
-              <div style={{ fontSize: 12 }}>On board <b>{view.enemyOnBoard}</b> · To come <b>{view.enemyToCome}</b></div>
-              <div className="dim" style={{ fontSize: 11 }}>(hold for info)</div>
+              <PatternGrid rows={upcomingGrid(content, battle.enemyId, view.genPos)} cell={Math.max(6, Math.round(Math.min(tile / 4, 11 * s)))} label="Coming next" />
+              <div className="enemy-counts">On board <b>{view.enemyOnBoard}</b> · To come <b>{view.enemyToCome}</b></div>
+              <div className="dim enemy-hint">(hold for info)</div>
             </div>
           </div>
         </div>

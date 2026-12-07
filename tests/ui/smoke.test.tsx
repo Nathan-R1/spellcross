@@ -61,10 +61,13 @@ describe('UI smoke', () => {
     render(<App />);
     expect(screen.getByText('Harder Choices')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Coming next and starting board: 32 enemy tiles' })).toBeTruthy();
+    // The enemy panel lists every enemy tile it uses, with its total.
+    expect([...document.querySelectorAll('.prep-enemy .enemy-tile-count')].map((e) => e.textContent)).toEqual(['× 32']);
+    expect(screen.getByLabelText('Worry: hold for details')).toBeTruthy();
     const fight = screen.getByText('FIGHT!') as HTMLButtonElement;
     expect(fight.disabled).toBe(false); // the first three tools are preselected
     fireEvent.click(fight);
-    await waitFor(() => screen.getByText('End Turn'));
+    await waitFor(() => screen.getByText('End Turn 1'));
     expect(screen.getAllByRole('gridcell')).toHaveLength(64);
     expect(screen.getAllByLabelText(/^Worry/)).toHaveLength(32);
     expect(screen.getByLabelText('Harder Choices: hold for details')).toBeTruthy();
@@ -73,10 +76,11 @@ describe('UI smoke', () => {
     expect(flow.querySelector('.s-block')?.getAttribute('aria-label')).toBe('Block 0: hold for details');
     expect(flow.querySelector('.flow-arrow')?.textContent).toBe('→');
     expect(flow.querySelector('.s-momentum')?.getAttribute('aria-label')).toBe('Momentum 0: hold for details');
-    fireEvent.click(screen.getByText('End Turn'));
+    fireEvent.click(screen.getByText('End Turn 1'));
     // The enemy turn ran: either your next turn started, or a set formed during it and is waiting for a placement.
     await waitFor(() => { const b = useStore.getState().run!.battle!; expect(b.round === 2 || b.phase === 'placing').toBe(true); });
     await waitFor(() => expect(useStore.getState().playback.queue).toHaveLength(0), { timeout: 45000 });
+    if (useStore.getState().run!.battle!.round === 2) expect(screen.getByText('End Turn 2')).toBeTruthy();
     expect(useStore.getState().run!.player.hp).toBe(20); // run Courage updates only when the battle ends
   }, 60000);
 
@@ -106,7 +110,7 @@ describe('UI smoke', () => {
     fireEvent.click(screen.getByText('Harder Choices'));
     await waitFor(() => screen.getByText('FIGHT!'));
     fireEvent.click(screen.getByText('FIGHT!'));
-    await waitFor(() => screen.getByText('End Turn'));
+    await waitFor(() => screen.getByText(/^End Turn \d+$/));
     expect(useStore.getState().quick?.battle).toBeTruthy();
     expect(localStorage.getItem(SAVE_KEY)).toBeNull();
   });
@@ -175,7 +179,7 @@ describe('UI smoke', () => {
     useStore.setState({ run: null });
     act(() => useStore.getState().continueRun());
     render(<App />);
-    await waitFor(() => screen.getByText('End Turn'));
+    await waitFor(() => screen.getByText(/^End Turn \d+$/));
     expect(screen.getAllByRole('gridcell')).toHaveLength(64);
   });
 

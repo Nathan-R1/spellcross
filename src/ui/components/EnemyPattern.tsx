@@ -3,7 +3,7 @@
 import { content } from '../../content';
 import { genCell } from '../../content/enemies';
 import { generatorTotal, startingGrid, upcomingGrid } from '../../engine/combat';
-import { Asset } from './common';
+import { Asset, TileIcon } from './common';
 
 /** One 8-wide grid. Enemy cells show the tile's colour and icon; normal cells are dark. */
 export function PatternGrid({ rows, cell = 14, label, boardFrom }: { rows: (string | null)[][]; cell?: number; label: string; boardFrom?: number }) {
@@ -27,6 +27,31 @@ export function PatternGrid({ rows, cell = 14, label, boardFrom }: { rows: (stri
   );
 }
 
+/** How many of each enemy tile the enemy's generator holds in all, in first-seen order. */
+export function enemyTileTotals(enemyId: string): Map<string, number> {
+  const width = content.config.board.width;
+  const counts = new Map<string, number>();
+  for (const r of content.enemies[enemyId].generator) for (let x = 0; x < width; x++) {
+    const id = genCell(r, x);
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Every enemy tile this enemy uses, as icons (hold for details) with its total count. */
+export function EnemyTileTotals({ enemyId, size = 30 }: { enemyId: string; size?: number }) {
+  return (
+    <div className="enemy-tile-counts">
+      {[...enemyTileTotals(enemyId)].map(([id, n]) => (
+        <div key={id} className="enemy-tile-count">
+          <TileIcon tile={{ kind: 'enemy', id }} size={size} />
+          <span>× <b>{n}</b></span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Before the battle: one 16×8 picture. The top 8 rows are what's coming (nearest just above the line), the bottom
  * 8 are the starting board. Totals beside it.
@@ -37,11 +62,7 @@ export function EnemyPatternPreview({ enemyId, cell = 8 }: { enemyId: string; ce
   const next = upcomingGrid(content, enemyId, Array.from({ length: width }, () => height));
   const total = generatorTotal(content, enemyId);
   const onBoard = start.flat().filter(Boolean).length;
-  const counts = new Map<string, number>();
-  for (const r of content.enemies[enemyId].generator) for (let x = 0; x < width; x++) {
-    const id = genCell(r, x);
-    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
-  }
+  const counts = enemyTileTotals(enemyId);
   const tileNames = [...counts].map(([id, n]) => `${n} ${content.enemyTiles[id].name}`);
   return (
     <div className="pattern-preview">

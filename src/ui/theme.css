@@ -156,6 +156,9 @@ h3 { font-size: calc(19px * var(--s)); }
 .prep-enemy .row { display: flex; gap: 10px; align-items: center; }
 .prep-col { display: flex; flex-direction: column; gap: calc(6px * var(--s)); padding: calc(8px * var(--s)); }
 .prep-heading { font-size: calc(16px * var(--s)); }
+.prep-enemy .win-conditions { font-size: calc(16px * var(--s)); }
+.prep-enemy .enemy-tile-counts { margin-top: 2px; }
+.prep-enemy .enemy-tile-count { font-size: calc(15px * var(--s)); }
 .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(88px * var(--s)), 1fr)); gap: calc(6px * var(--s)); }
 .tool-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 8px; border: 2px solid #3a240f; background: #2a1a0d; font-size: calc(13px * var(--s)); text-align: center; min-height: 44px; }
 .tool-card .pillar { font-size: calc(11px * var(--s)); }
@@ -238,7 +241,10 @@ h3 { font-size: calc(19px * var(--s)); }
 .placing-actions { display: flex; gap: 8px; }
 .battle-panels { width: 100%; flex: 1; display: flex; gap: 6px; min-height: 0; }
 .player-panel, .enemy-panel { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; overflow: hidden; }
-.enemy-panel { align-items: center; text-align: center; font-size: 14px; }
+.enemy-panel { align-items: center; text-align: center; font-size: calc(14px * var(--s)); }
+.enemy-panel .win-conditions { font-size: calc(12px * var(--s)); }
+.enemy-panel .enemy-counts { font-size: calc(12px * var(--s)); }
+.enemy-panel .enemy-hint { font-size: calc(11px * var(--s)); }
 .stat-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .pips { display: flex; gap: 4px; }
 .pips i { width: 14px; height: 14px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 6px var(--gold); }
