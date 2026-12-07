@@ -320,6 +320,11 @@ export interface BattleState {
   rng: RngState;
   /** Fight totals for the result screen. Missing in saves from before it existed. */
   stats?: BattleStats;
+  /**
+   * Each column's next tile when it has been generated early: a top-row Depression attacked the tile above the
+   * board. The column's next refill uses it before generating more. Missing (or null) when not generated yet.
+   */
+  ahead?: (Tile | null)[];
 }
 
 /** A finished fight's totals, for the result screen. */
@@ -360,6 +365,8 @@ export interface ViewSnapshot {
   enemyToCome: number;
   /** Each column's next generated-row index (for the pattern picture). */
   genPos: number[];
+  /** Enemy tile ids already generated above the board (BattleState.ahead), per column; null where none. */
+  ahead: (string | null)[];
 }
 
 export type BattleEvent =

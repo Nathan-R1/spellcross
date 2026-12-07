@@ -417,6 +417,48 @@ describe('Depression and All Quiet', () => {
     }
   });
 
+  describe('Depression on the top row: the next tile above the board is a neighbour too', () => {
+    // The Depression at (4,0) is boxed in by Depressions, so the tile above the board is its only target.
+    const boxed = () => makeBattle({ rows: base({ 0: 'msmDDDsm', 1: 'smsmDmsm' }) });
+
+    it('generates that tile, breaks it, and spreads into it: it drops in next, shows in Coming next and counts as to come', () => {
+      const s = boxed();
+      const before = enemyToCome(s, c);
+      const r = endTurn(s, c);
+      expect(r.state.ahead?.[4]).toMatchObject({ kind: 'enemy', id: 'depression', hp: 3 });
+      expect(r.state.genPos[4]).toBe(s.genPos[4] + 1); // the generator moved past the tile it generated
+      expect(enemyToCome(r.state, c)).toBeGreaterThanOrEqual(before + 1);
+      const view = r.events[r.events.length - 1].after;
+      expect(view.ahead[4]).toBe('depression');
+      const grid = upcomingGrid(c, r.state.enemyId, view.genPos, 8, view.ahead);
+      expect(grid[7][4]).toBe('depression'); // the bottom row is the next tile to drop
+      expect(r.events.some((e) => e.event.type === 'effect' && /spread into the next tile above the board/.test(e.event.text))).toBe(true);
+    });
+
+    it('an early tile is the next one to drop into its column', () => {
+      // Prayer ×3 along the bottom of columns 0–2: each column refills one tile, column 0's from its early tile.
+      const s = makeBattle({ rows: base({ 7: 'PPsPsmsm' }) });
+      s.ahead = [{ uid: 900, kind: 'enemy', id: 'depression', hp: 3, maxHp: 3 }, null, null, null, null, null, null, null];
+      const r = playerMove(s, { x: 2, y: 7 }, { x: 3, y: 7 }, c);
+      expect(at(r.state, 0, 0)?.uid).toBe(900);
+      expect(r.state.ahead?.[0]).toBeNull();
+      expect(r.state.genPos[0]).toBe(s.genPos[0]); // nothing new generated for that column
+    });
+
+    it("hitting a Stone above the board only cracks it (no spread), and an enemy tile there isn't a target", () => {
+      const s = boxed();
+      s.ahead = [null, null, null, null, { uid: 901, kind: 'blessing', id: 'stone', hp: 3, maxHp: 3 }, null, null, null];
+      expect(endTurn(s, c).state.ahead?.[4]).toMatchObject({ uid: 901, id: 'stone', hp: 2 });
+      s.ahead[4] = { uid: 902, kind: 'enemy', id: 'worry', hp: 1, maxHp: 1 };
+      expect(endTurn(s, c).state.ahead?.[4]).toMatchObject({ uid: 902, id: 'worry', hp: 1 });
+    });
+
+    it('only from the top row', () => {
+      const r = endTurn(makeBattle({ rows: base({ 1: 'msmDDDsm', 2: 'smsmDmsm' }) }), c);
+      expect(r.state.ahead?.every((t) => !t) ?? true).toBe(true);
+    });
+  });
+
   it('Depression on the bottom row hits the player for 1 each enemy turn, and Block absorbs it', () => {
     const s = makeBattle({ rows: base({ 7: 'smsmDmsm' }) });
     const r = endTurn(s, c);
