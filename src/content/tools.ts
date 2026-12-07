@@ -63,7 +63,8 @@ export const blessings: Record<string, BlessingDef> = {
     triggers: {} },
   // Fellowship's tiles.
   community: { id: 'community', name: 'Community', description: 'Never forms sets. Only damage clears it. Strengthen counts in a line: +1 Block per point, used up when it activates.', icon: 'junk/community.svg', color: '#8fb38a', ...T,
-    triggers: { turnEnd: [{ type: 'gain', what: 'block', amount: 1, inLine: true }] } },
+    // A loose one (not in a line of 3+) leaves at the end of your turn, so Fellowship walls have to be kept up.
+    triggers: { turnEnd: [{ type: 'gain', what: 'block', amount: 1, inLine: true }, { type: 'removeSelf', unlessInLine: true }] } },
 };
 
 /**

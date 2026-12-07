@@ -955,8 +955,9 @@ function shining(ctx: Ctx) {
 
 /**
  * The tiles whose End of turn effects will fire, by board index, with those effects: unlocked tiles that have the
- * trigger, keeping only the `inLine` Gains of tiles in a straight line of 3+ of their own kind. The board shows these
- * tiles glowing (Community in a line), and turnEnd runs them.
+ * trigger, keeping only the `inLine` Gains of tiles in a straight line of 3+ of their own kind and the `unlessInLine`
+ * Remove selfs of tiles that aren't. The board glows the ones that do something else (Community in a line) and fades
+ * the ones that only leave (loose Community), and turnEnd runs them.
  */
 export function turnEndFiring(b: Board, round: number, s: Pick<BattleState, 'tools'>, c: Content): Map<number, Effect[]> {
   const out = new Map<number, Effect[]>();
@@ -964,7 +965,9 @@ export function turnEndFiring(b: Board, round: number, s: Pick<BattleState, 'too
   for (let i = 0; i < b.cells.length; i++) {
     const t = b.cells[i];
     if (!t || isLocked(t, round)) continue;
-    const effects = (tileDef(c, s, t)?.triggers.turnEnd ?? []).filter((e) => e.type !== 'gain' || !e.inLine || (lines ??= inLineCells(b)).has(i));
+    const inLine = () => (lines ??= inLineCells(b)).has(i);
+    const effects = (tileDef(c, s, t)?.triggers.turnEnd ?? []).filter((e) =>
+      e.type === 'gain' && e.inLine ? inLine() : e.type === 'removeSelf' && e.unlessInLine ? !inLine() : true);
     if (effects.length) out.set(i, effects);
   }
   return out;

@@ -61,7 +61,7 @@ An effect is a verb with its own sub-properties. Sub-properties that don't apply
 | **Gain** | what (**Block, Critical, Foresight, Moves, Courage**) and **how much**; **only in a line of 3+** (the tile must be in a straight row or column of 3+ tiles of its own kind, the same rule as a set, though it never forms one) | Thanksgiving: Gain: [Block], 1/tile. Community: Gain: [Block], 1 (only in a line of 3+) |
 | **Becomes** | the tile (Set formed only): the set's own tiles turn into it **in place** instead of clearing, so nothing falls into those cells. Supportive tiles pulled in still clear | Fellowship: Becomes [Community] |
 | **Clears self** | none: the set just clears | Parked tools |
-| **Remove self** | none: the tile leaves the board. Not damage, so nothing breaks it and no On destroy | Grief, At bottom (after its hit) |
+| **Remove self** | none: the tile leaves the board. Not damage, so nothing breaks it and no On destroy; **unless in a line of 3+** (only while the tile is *not* in a straight row or column of 3+ of its own kind) | Grief, At bottom (after its hit). Community, End of turn: Remove self (unless in a line of 3+) |
 
 ### 3.1 Targets
 
@@ -162,7 +162,7 @@ can be followed forever.
 | Parked tools | 0 | Set formed: Clears self |
 | Time | 0 | Set formed: Attack (Choose anywhere: 1 tile · Dmg 1/3 tiles, rounded up) |
 | Space | 0 | none (never forms sets) |
-| Community (blessing) | 0 | End of turn: Gain Block, 1 (only in a line of 3+; Strengthen +1 per point, then cleared). Never forms sets |
+| Community (blessing) | 0 | End of turn: Gain Block, 1 (only in a line of 3+; Strengthen +1 per point, then cleared); Remove self (unless in a line of 3+). Never forms sets |
 | Stone (blessing) | 0 | none (never forms sets) |
 | Worry | 1 (2 in Harder Choices and Bad Day) | Each step: Attack (the tile below · Dmg 1). At bottom: Attack (You · Dmg 1) |
 | Greed | 2 | Each step: as Worry. On activate: Create random junk on every adjacent tool. At bottom: Attack (You · Dmg 1) |

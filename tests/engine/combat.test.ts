@@ -590,19 +590,34 @@ describe('Preaching and Locked', () => {
     it('a Locked Community gives nothing but still makes the line', () => {
       expect(block({ 7: 'cccsmsms' }, (x) => { x.board.cells[7 * 8 + 1]!.lockedUntil = 1; })).toBe(2);
     });
-    it('Strengthen counts in a line (+1 per point) and is used up when the tile activates; not in a line, it stays', () => {
+    it('Strengthen counts in a line (+1 per point) and is used up when the tile activates; a loose one gives nothing and leaves', () => {
       const str = (x: BattleState, i: number, n: number) => { x.board.cells[i]!.strength = n; };
-      // A line of 3 with +2 on two of them: 3 + 2 + 2 = 7. A loose Community with +2 gives nothing.
+      // A line of 3 with +2 on two of them: 3 + 2 + 2 = 7. A loose Community with +2 gives nothing (and leaves).
       const s = makeBattle({ rows: base({ 5: 'csmsmsms', 7: 'cccsmsms' }), state: (x) => { str(x, 7 * 8, 2); str(x, 7 * 8 + 1, 2); str(x, 5 * 8, 2); } });
       const r = endTurn(s, c);
       const line = r.events.map((e) => e.event).find((e) => e.type === 'effect' && e.source === 'Community');
       expect(line?.type === 'effect' && line.text).toContain('+7 Block');
       expect([0, 1, 2].map((x) => at(r.state, x, 7)?.strength ?? 0)).toEqual([0, 0, 0]);
-      expect(at(r.state, 0, 5)?.strength).toBe(2);
+      expect(r.state.board.cells.filter((t) => t?.id === 'community')).toHaveLength(3); // the loose one left
     });
-    it('turnEndFiring: the tiles that will activate (the board glows them), not Locked ones or loose ones', () => {
+    it('turnEndFiring: the tiles that will activate, not Locked ones; a loose one only leaves', () => {
       const s = makeBattle({ rows: base({ 5: 'csmsmsms', 7: 'cccsmsms' }), state: (x) => { x.board.cells[7 * 8 + 2]!.lockedUntil = 1; } });
-      expect([...turnEndFiring(s.board, s.round, s, c).keys()]).toEqual([7 * 8, 7 * 8 + 1]);
+      const firing = turnEndFiring(s.board, s.round, s, c);
+      expect([...firing.keys()]).toEqual([5 * 8, 7 * 8, 7 * 8 + 1]);
+      expect(firing.get(5 * 8)).toEqual([{ type: 'removeSelf', unlessInLine: true }]);
+      expect(firing.get(7 * 8)!.map((e) => e.type)).toEqual(['gain']);
+    });
+    it('a loose Community leaves at the end of your turn and the tiles above fall; a line stays', () => {
+      const s = makeBattle({ rows: base({ 5: 'smscsmsm', 7: 'cccsmsms' }) });
+      const above = at(s, 3, 4)!.uid;
+      const r = endTurn(s, c);
+      expect(r.events.some((e) => e.event.type === 'removed' && e.event.uids.includes(at(s, 3, 5)!.uid))).toBe(true);
+      expect(at(r.state, 3, 5)?.uid).toBe(above);
+      expect([0, 1, 2].map((x) => at(r.state, x, 7)?.id)).toEqual(['community', 'community', 'community']);
+    });
+    it('a Locked loose Community stays (Locked tiles skip End of turn)', () => {
+      const s = makeBattle({ rows: base({ 5: 'smscsmsm' }), state: (x) => { x.board.cells[5 * 8 + 3]!.lockedUntil = 1; } });
+      expect(at(endTurn(s, c).state, 3, 5)?.id).toBe('community');
     });
     it('the Block covers this enemy turn: a Worry on the bottom row is blocked, the rest becomes Momentum', () => {
       const s = makeBattle({ rows: base({ 7: 'cccsmsmX' }) });

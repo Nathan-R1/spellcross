@@ -40,7 +40,7 @@ Numbers marked *(tune)* are starting values for playtesting.
 |---|---|---|---|
 | **Tool** | Prayer, Thanksgiving, The Word, Prophecy, Worship, Preaching, Anoint | Yes: 3+ of the same tool | The effect triggers when the set clears ([tools.md](tools.md)) |
 | **Junk** | Time, Space | Time: 3+ Time. **Space never matches** | Time has a small effect. Space is inert: only damage clears it, and it breaks lines like an enemy tile |
-| **Blessing** | Stone, Community | **Never**: only damage clears it, like Space | Only your tools make them (the Word: Stone; Fellowship: Community), never the pool. They're yours: junk-only effects (Worship) skip them. Stone: 3 HP, blocks enemy tiles (§4.2). Break lines like Space |
+| **Blessing** | Stone, Community | **Never**: only damage clears it, like Space | Only your tools make them (the Word: Stone; Fellowship: Community), never the pool. They're yours: junk-only effects (Worship) skip them. Stone: 3 HP, blocks enemy tiles (§4.2). Community also leaves at the end of your turn when it isn't in a line of 3+. Break lines like Space |
 | **Enemy** | Worry | **Never** | Blocks lines. Destroyed by damage, or transformed into a Stone by the Word (§5) |
 
 Different kinds never match each other. An enemy tile or a Space in the middle of a line breaks the line.
@@ -71,7 +71,7 @@ battle start: choose 3 tools (§2.1) → build the board from the enemy's genera
 │    moves = 3
 │    swap … resolve sets, placements, cascades … until moves = 0 or END TURN
 │    END OF PLAYER TURN: your tiles activate (Shining tiles damage adjacent enemy tiles;
-│      then End of turn triggers: Community in a line of 3+ gives Block)
+│      then End of turn triggers: Community in a line of 3+ gives Block, loose Community leaves)
 │  ENEMY TURN
 │    1. enemy actions, if it has any (default: none; Harder Choices has none)
 │    2. enemy tiles activate, bottom row first (Worry: move down 1, or hit you from the bottom row)

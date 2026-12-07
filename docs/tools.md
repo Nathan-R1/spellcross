@@ -41,7 +41,7 @@ Sizes are always counted as **tiles in the set**. A tile whose damage reaches it
 | **Fellowship** | Set formed | Becomes [Community] (in place, nothing falls) |
 | **Time** (junk) | Set formed | Attack: Choose anywhere (1 tile) · Dmg 1/3 tiles (rounded up) |
 | **Space** (junk) | (none: never forms sets) | |
-| **Community** (blessing) | End of turn | Gain: Block, 1 (only in a line of 3+). Never forms sets |
+| **Community** (blessing) | End of turn | Gain: Block, 1 (only in a line of 3+). Remove self (unless in a line of 3+). Never forms sets |
 | **Stone** (blessing) | (none: never forms sets) | |
 | **Abstain** | On use | Attack: Choose anywhere (1 tile) · Dmg 10 |
 | **Stand Firm** | On use | Gain: Block, 5 |
@@ -160,10 +160,14 @@ Community tile in a straight row or column of **3+ Community** gives **1 Block**
 that turn's hits (unspent Block becomes Momentum as usual). Lines join as sets do: an L of 3 + 3 counts all 5, a 2×2
 square or 3 loose tiles count 0. A Locked Community tile gives nothing that turn but still makes up the line. **Strengthen** counts as it
 does in a set: each point on a Community tile in a line is +1 Block (a line of 3 with +2 on two of them gives
-3 + 2 + 2 = 7), and a tile that activates loses its Strengthen. A loose (or Locked) one keeps it for later. On the
-board, Community tiles that will activate this end of turn **glow**; loose ones don't. So
-Fellowship builds a standing wall of Block: line up two Fellowship sets, or one long one, and it pays every turn
-until the Community is broken.
+3 + 2 + 2 = 7), and a tile that activates loses its Strengthen. A Locked one keeps it for later.
+
+A **loose** Community tile (not in a line of 3+ at the end of your turn) **leaves the board**, after the lines give
+their Block, and the tiles above it fall. A Locked one skips End of turn, so it stays that turn. On the board,
+Community tiles that will give Block this end of turn **glow**, and loose ones that will leave **fade** (half
+transparent, dashed outline). So Fellowship builds a wall of Block that pays every turn while its lines hold, but a
+line that breaks (an enemy tile breaking one of its tiles, or the tiles under it clearing unevenly) crumbles at the
+end of your turn unless you rebuild it. Fellowship can't clog the board with Community it no longer uses.
 
 ### 1.2 Parked tools
 

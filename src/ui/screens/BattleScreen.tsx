@@ -263,8 +263,9 @@ function BoardView({ view, battle, tile, selection, preview, ghost, placing, buf
   onTap: (x: number, y: number) => void; onLong: (t: Tile) => void;
 }) {
   const b = view.board;
-  // Tiles whose End of turn will fire (Community in a line of 3+) glow.
+  // Tiles whose End of turn will fire glow (Community in a line of 3+); ones it will only remove fade (loose Community).
   const firing = turnEndFiring(b, view.round, battle, content);
+  const leavesOnly = (i: number) => (firing.get(i) ?? []).every((e) => e.type === 'removeSelf');
   // Every cell under the aimed shape(s), hit or not (Worship's square only hits Junk), so its edge can be outlined.
   const area = new Set((preview?.cells ?? []).map((p) => p.y * b.width + p.x));
   const edge = (x: number, y: number) => !(x >= 0 && y >= 0 && x < b.width && y < b.height && area.has(y * b.width + x));
@@ -280,7 +281,7 @@ function BoardView({ view, battle, tile, selection, preview, ghost, placing, buf
           <TileView key={t.uid} t={t} inAim={area.has(i)} battle={battle} x={x} y={y} tile={tile} selected={!!sel}
             aimed={!!preview?.damage.has(t.uid)} applyMark={applyMark} locked={isLocked(t, view.round)}
             incoming={preview?.damage.get(t.uid) ?? 0} breaks={!!preview?.deleted.has(t.uid)} ghost={preview?.deleted.has(t.uid) ? ghost : null}
-            matched={highlight.has(t.uid)} hurt={hurt.has(t.uid)} danger={danger.has(t.uid)} active={firing.has(i)} onTap={() => onTap(x, y)} onLong={() => onLong(t)} />
+            matched={highlight.has(t.uid)} hurt={hurt.has(t.uid)} danger={danger.has(t.uid)} active={firing.has(i) && !leavesOnly(i)} leaving={firing.has(i) && leavesOnly(i)} onTap={() => onTap(x, y)} onLong={() => onLong(t)} />
         );
       })}
       {[...area].map((i) => {
@@ -301,9 +302,9 @@ export function tileLook(t: Tile, battle: BattleState) {
   return describeTile(tileRef(t, battle), { battle });
 }
 
-function TileView({ t, inAim, battle, x, y, tile, selected, aimed, applyMark, locked, incoming, breaks, ghost, matched, hurt, danger, active, onTap, onLong }: {
+function TileView({ t, inAim, battle, x, y, tile, selected, aimed, applyMark, locked, incoming, breaks, ghost, matched, hurt, danger, active, leaving, onTap, onLong }: {
   t: Tile; inAim: boolean; battle: BattleState; x: number; y: number; tile: number; selected: boolean; aimed: boolean; applyMark: string; locked: boolean;
-  incoming: number; breaks: boolean; ghost: string | null; matched: boolean; hurt: boolean; danger: boolean; active: boolean; onTap: () => void; onLong: () => void;
+  incoming: number; breaks: boolean; ghost: string | null; matched: boolean; hurt: boolean; danger: boolean; active: boolean; leaving: boolean; onTap: () => void; onLong: () => void;
 }) {
   const press = useLongPress(onTap, onLong);
   const look = tileLook(t, battle);
@@ -311,9 +312,9 @@ function TileView({ t, inAim, battle, x, y, tile, selected, aimed, applyMark, lo
   const supportive = t.kind === 'tool' && (battle.tools[t.id]?.fruit.kindness ?? 0) > 0;
   const shining = t.kind === 'tool' && (battle.tools[t.id]?.fruit.joy ?? 0) > 0;
   return (
-    <div className={`tile ${t.kind} ${selected ? 'selected' : ''} ${matched ? 'matched' : ''} ${aimed ? 'aimed' : ''} ${inAim ? 'in-aim' : ''} ${hurt ? 'hurt' : ''} ${danger ? 'danger' : ''} ${active ? 'active' : ''}`}
+    <div className={`tile ${t.kind} ${selected ? 'selected' : ''} ${matched ? 'matched' : ''} ${aimed ? 'aimed' : ''} ${inAim ? 'in-aim' : ''} ${hurt ? 'hurt' : ''} ${danger ? 'danger' : ''} ${active ? 'active' : ''} ${leaving ? 'leaving' : ''}`}
       style={{ width: tile, height: tile, transform: `translate(${x * tile + 3}px, ${y * tile + 3}px)` }}
-      role="gridcell" aria-label={`${look.name}, row ${y + 1} col ${x + 1}${t.hp < t.maxHp ? ', damaged' : ''}${locked ? ', locked' : ''}${danger ? ', will hit you this enemy turn' : ''}${active ? ', activates at end of turn' : ''}${t.strength ? `, strengthened +${t.strength}` : ''}`} {...press}>
+      role="gridcell" aria-label={`${look.name}, row ${y + 1} col ${x + 1}${t.hp < t.maxHp ? ', damaged' : ''}${locked ? ', locked' : ''}${danger ? ', will hit you this enemy turn' : ''}${active ? ', activates at end of turn' : ''}${leaving ? ', leaves at end of turn' : ''}${t.strength ? `, strengthened +${t.strength}` : ''}`} {...press}>
       <div style={{ background: t.kind === 'tool' ? toolTint(look.color) : `linear-gradient(160deg, ${look.color}, ${shade(look.color)})` }}>
         <Asset path={look.icon} frame={look.frame} alt={look.name} color="transparent" />
         {supportive && <span className="linked" />}

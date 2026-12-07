@@ -125,7 +125,7 @@ export function effectRows(e: Effect, depth: number, bonusDmg = 0): AttrRow[] {
     case 'clearsSelf':
       return [{ depth, parts: ['Clears self'] }];
     case 'removeSelf':
-      return [{ depth, parts: ['Remove self'] }];
+      return [{ depth, parts: [e.unlessInLine ? 'Remove self (unless in a line of 3+)' : 'Remove self'] }];
   }
 }
 

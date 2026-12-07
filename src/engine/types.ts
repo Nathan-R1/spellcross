@@ -78,8 +78,11 @@ export type Effect =
   | { type: 'becomes'; what: TileRef }
   /** Nothing else happens: the set just clears. */
   | { type: 'clearsSelf' }
-  /** The tile leaves the board (not damage, so nothing breaks it): Grief after it hits you. Game-picked triggers only. */
-  | { type: 'removeSelf' };
+  /**
+   * The tile leaves the board (not damage, so nothing breaks it): Grief after it hits you. Game-picked triggers only.
+   * `unlessInLine`: only while this tile is NOT in a straight line of 3+ tiles of its own kind (loose Community).
+   */
+  | { type: 'removeSelf'; unlessInLine?: boolean };
 
 export type TriggerId = 'setFormed' | 'turnEnd' | 'eachStep' | 'onActivate' | 'atBottom' | 'onUse';
 /** Display and resolve order. */
