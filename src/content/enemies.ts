@@ -90,11 +90,12 @@ export const enemies: Record<string, EnemyDef> = {
   },
   success_of_others: {
     id: 'success_of_others', name: 'Success of Others', tier: 'normal', portrait: 'portraits/all_quiet.svg', talents: [20, 30],
-    description: 'An empty board, and 2 Depressions side by side in the middle two columns at the top of the 8 rows waiting above it. '
+    description: 'An empty board, and 2 Depressions side by side in the middle two columns, 4 rows above it. '
       + 'Depression acts above the board: they spread down through the tiles waiting to fall, and onto the board once they reach it. '
       + 'Clear Everything to win: no enemy tiles on the board or still to come.',
-    // Rows 1–15 normal (the board, then 7 rows above it). Row 16, the top of the 8 rows above the board: . . . D D . . .
-    generator: [...Array<GeneratedRow>(15).fill(N), { cells: [null, null, null, 'depression', 'depression', null, null, null] }],
+    // Rows 1–11 normal (the board, then 3 rows above it). Row 12, 4 rows above the board: . . . D D . . .
+    // (Row 16 was too luck-based: the Depressions doubled above the board before most boards could pull them down.)
+    generator: [...Array<GeneratedRow>(11).fill(N), { cells: [null, null, null, 'depression', 'depression', null, null, null] }],
     winConditions: [{ type: 'clearAll' }],
   },
   long_night: {

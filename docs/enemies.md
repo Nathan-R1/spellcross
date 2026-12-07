@@ -199,7 +199,7 @@ loadouts with Prophecy win 58–100%, and loadouts without it win 0–17%. See
 
 | | |
 |---|---|
-| Generator | Rows 1–15 normal: the board starts with **no enemy tiles**. Row **16**, the top of the 8 rows above the board: `. . . D D . . .` (Depression in the middle two columns) |
+| Generator | Rows 1–11 normal: the board starts with **no enemy tiles**. Row **12**, 4 rows above the board: `. . . D D . . .` (Depression in the middle two columns). Was row 16 until 2026-12-08: too luck-based, as the Depressions doubled above the board before most boards could pull them down |
 | On the board at the start | None |
 | Total | **2** Depressions, both to come. They act above the board, so on the first enemy turn they appear there and spread down through the tiles waiting to fall, and onto the board once they reach it |
 | Win condition | **Clear Everything - No enemy tiles on the board or still to come** (Clear the Board would be won at once on an empty board) |

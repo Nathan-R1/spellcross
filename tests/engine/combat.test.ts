@@ -485,20 +485,22 @@ describe('Depression and All Quiet', () => {
   describe('Success of Others', () => {
     const start = (seed = 7) => createBattle({ player: createPlayer(content), enemyId: 'success_of_others', loadout: ['t1', 't2', 't3'], seed }, content).state;
 
-    it('an empty board, 2 Depressions at the top of the 8 rows above: . . . D D . . .', () => {
+    it('an empty board, 2 Depressions 4 rows above it: . . . D D . . .', () => {
       const s = start();
       expect(s.board.cells.some((t) => t?.kind === 'enemy')).toBe(false);
       expect(s.outcome).toBeNull(); // Clear Everything: they're still to come
       expect(enemyToCome(s, content)).toBe(2);
-      expect(upcomingGrid(content, 'success_of_others', s.genPos)[0]).toEqual([null, null, null, 'depression', 'depression', null, null, null]);
+      const grid = upcomingGrid(content, 'success_of_others', s.genPos); // the 8 rows above, top first
+      expect(grid[4]).toEqual([null, null, null, 'depression', 'depression', null, null, null]); // 4 rows up
+      expect(grid.filter((row) => row.some(Boolean))).toHaveLength(1);
       expect(winConditions(content, 'success_of_others')).toEqual([{ type: 'clearAll' }]);
     });
 
     it('on the first enemy turn both Depressions appear above the board and spread down through the waiting tiles', () => {
       const r = endTurn(start(), content);
-      expect(r.state.above?.[3]).toHaveLength(8);
-      expect(r.state.above?.[3][7]).toMatchObject({ id: 'depression' });
-      expect(r.state.above?.[4][7]).toMatchObject({ id: 'depression' });
+      // above[x] is nearest first: index 3 is 4 rows up, where they start.
+      expect(r.state.above?.[3][3]).toMatchObject({ id: 'depression' });
+      expect(r.state.above?.[4][3]).toMatchObject({ id: 'depression' });
       expect((r.state.above ?? []).flat().filter((t) => t.id === 'depression')).toHaveLength(4);
       expect(r.state.outcome).toBeNull();
     });
@@ -511,7 +513,7 @@ describe('Depression and All Quiet', () => {
         return playerMove(s, { x: 2, y: 7 }, { x: 3, y: 7 }, content).state.outcome;
       };
       expect(won(8)).toBeNull(); // the two Depressions are still to come
-      expect(won(16)).toBe('victory');
+      expect(won(12)).toBe('victory');
     });
   });
 
