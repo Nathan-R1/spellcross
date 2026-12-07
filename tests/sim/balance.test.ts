@@ -1,5 +1,6 @@
-// Balance sim: a human-like bot plays every 3-tool loadout against each enemy and reports win rate, damage taken
-// and turns. Not part of `pnpm test`. Run it with `pnpm sim` (options: SEEDS=20, ENEMY=financial_stress).
+// Balance sim: a human-like bot plays every 3-tool loadout against each enemy and reports win rate, damage taken,
+// turns, and how often the fight hit the 40-turn cap (timeout%: a stalled board, counted as not a win). Not part of
+// `pnpm test`. Run it with `pnpm sim` (options: SEEDS=20, ENEMY=financial_stress).
 //
 // The bot starts fresh (20 Courage, no fruit or abilities). It picks swaps by the sets they make right away (it
 // can't see random refills), aims damage at the lowest enemy tiles, and doesn't plan ahead.
@@ -39,13 +40,13 @@ it.skipIf(!!process.env.TRACE)('balance', () => {
   const lines: string[] = [];
   for (const enemyId of Object.keys(c.enemies).filter((e) => !process.env.ENEMY || e === process.env.ENEMY)) {
     lines.push(`\n== ${c.enemies[enemyId].name} (${SEEDS} seeds) ==`);
-    lines.push('loadout'.padEnd(36) + 'win%  avgDmg  maxDmg  avgTurns');
+    lines.push('loadout'.padEnd(36) + 'win%  avgDmg  maxDmg  avgTurns  timeout%');
     for (const lo of combos) {
       const rs = Array.from({ length: SEEDS }, (_, i) => play(enemyId, lo, 1000 + i * 7919));
       const wins = rs.filter((r) => r.outcome === 'victory').length;
       const dmg = rs.map((r) => r.taken);
       lines.push(lo.map((u) => names[u]).join(' + ').padEnd(36)
-        + `${String(Math.round((100 * wins) / SEEDS)).padStart(4)}  ${(dmg.reduce((a, b) => a + b, 0) / SEEDS).toFixed(1).padStart(6)}  ${String(Math.max(...dmg)).padStart(6)}  ${(rs.reduce((a, r) => a + r.turns, 0) / SEEDS).toFixed(1).padStart(8)}`);
+        + `${String(Math.round((100 * wins) / SEEDS)).padStart(4)}  ${(dmg.reduce((a, b) => a + b, 0) / SEEDS).toFixed(1).padStart(6)}  ${String(Math.max(...dmg)).padStart(6)}  ${(rs.reduce((a, r) => a + r.turns, 0) / SEEDS).toFixed(1).padStart(8)}  ${String(Math.round((100 * rs.filter((r) => r.outcome === 'timeout').length) / SEEDS)).padStart(8)}`);
     }
   }
   console.log(lines.join('\n'));

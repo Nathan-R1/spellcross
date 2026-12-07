@@ -18,9 +18,19 @@
 //   line you needed this turn loses that Block.
 // - Rush fights (RUSH_FIGHTS: the Depression fights, where the enemy scales faster than stalling can hold): clearing
 //   tiles under columns with enemy tiles waiting above comes first, then killing them; stalling scores nothing.
+// - Forecast (BLOCK_W per hit): each column's enemy tiles are stepped forward turn by turn over the coming enemy
+//   turns by the real rules (Speed, pushing the tile below, Stones holding, hitting you from the bottom row every
+//   turn, Grief leaving, the generator refilling from above), counting the hits that get past your Block and
+//   Community, and the Community tiles broken (they stop giving Block). A swap is scored by the forecast of the
+//   board after its sets clear and everything falls, against the board now: a set that drops enemy tiles into reach
+//   costs what they'll hit for. Survive fights only: in Clear the Board fights the sims play worse with it.
+//   A hit is aimed by the forecast with it, against without: a kill or a Lock that stops hits, a Stone (The Word) that holds a column back or shields Community, breaking a tile that lets a column fall.
+//   It looks HORIZON turns ahead; turns count as in turnWeights: 0.7 per turn further off, or fully up to the last
+//   turn of a Survive fight.
 // The same scores aim the placements, so the bot plays where it scored.
 import { content, type Content } from '../../src/content';
 import { endTurn, enemyTileSpeed, winConditions, findSets, inLineCells, isLocked, pendingGroupSize, placeGroup, placementCells, playerMove, tileAt, turnEndFiring } from '../../src/engine/combat';
+import { genCell } from '../../src/content/enemies';
 import type { BattleState, Board, Placement, Pos, Tile, TimedEvent } from '../../src/engine/types';
 
 type FoundSet = ReturnType<typeof findSets>[number];
@@ -86,6 +96,109 @@ function turnOfHit(s: BattleState, c: Content, t: Tile, y: number): number {
   if (y === H - 1) return 1 + wait;
   const speed = enemyTileSpeed(c, s.enemyId, t.id);
   return speed > 0 ? Math.ceil((H - y) / speed) + wait : Infinity;
+}
+
+/** How many coming enemy turns the forecast steps through. */
+const HORIZON = 6;
+
+/**
+ * How much each coming enemy turn's hits count in the forecast, [this one, the next, …]: 0.7 per turn further off, or,
+ * in a Survive-only fight, fully up to the last turn you must survive and nothing after it.
+ */
+function turnWeights(s: BattleState, c: Content): number[] {
+  const wins = winConditions(c, s.enemyId);
+  const survive = wins.filter((w) => w.type === 'survive').map((w) => w.turns);
+  const turns = !killToWin(c, s.enemyId) && survive.length ? Math.min(...survive) - s.round + 1 : Infinity;
+  return Array.from({ length: HORIZON }, (_, k) => (k >= turns ? 0 : Number.isFinite(turns) ? 1 : 0.7 ** k));
+}
+
+type Col = (Tile | null)[];
+
+/** The tile that refills column x from generator row `row`: its enemy tile, or a 1 HP stand-in for a random one. */
+function refill(s: BattleState, c: Content, x: number, row: number): Tile {
+  const id = genCell(c.enemies[s.enemyId].generator[row], x);
+  return id ? { uid: -1, kind: 'enemy', id, hp: c.enemyTiles[id].hp, maxHp: c.enemyTiles[id].hp } : { uid: -1, kind: 'junk', id: '?', hp: 1, maxHp: 1 };
+}
+
+/**
+ * Gravity in one column: tiles fall, and the gaps at the top refill like the engine's: tiles already generated above
+ * the board (`early`, nearest first, used up) and then the generator. Returns the next generator row.
+ */
+function fall(s: BattleState, c: Content, col: Col, x: number, gen: number, early: Tile[]): number {
+  const kept = col.filter((t): t is Tile => !!t);
+  const gaps = H - kept.length;
+  for (let y = 0; y < H; y++) col[y] = y < gaps ? null : kept[y - gaps];
+  for (let y = gaps - 1; y >= 0; y--) col[y] = early.shift() ?? refill(s, c, x, gen++);
+  return gen;
+}
+
+/**
+ * One column's coming enemy turns: hits you take and Community tiles broken, per turn. The column is copied; the
+ * tiles in it are copied as they're damaged. On-activate effects (Greed's junk, Depression spreading) are left out.
+ */
+function forecastColumn(s: BattleState, c: Content, b: Board, x: number): { hits: number[]; lost: number[] } {
+  const hits = Array<number>(HORIZON).fill(0), lost = Array<number>(HORIZON).fill(0);
+  const col: Col = Array.from({ length: H }, (_, y) => b.cells[y * W + x]);
+  const early = [...(s.above?.[x] ?? [])];
+  let gen = fall(s, c, col, x, s.genPos[x], early);
+  for (let k = 0; k < HORIZON; k++) {
+    const round = s.round + k;
+    const moved = new Set<Tile>();
+    for (let y = H - 1; y >= 0; y--) {
+      const t = col[y];
+      if (t?.kind !== 'enemy' || moved.has(t) || isLocked(t, round)) continue;
+      moved.add(t);
+      const def = c.enemyTiles[t.id];
+      const dmg = bottomDamage(c, t.id);
+      const leaves = (def.triggers.atBottom ?? []).some((e) => e.type === 'removeSelf');
+      const push = (def.triggers.eachStep ?? []).reduce((n, e) => n + (e.type === 'attack' && e.targets.type === 'below' ? e.dmg : 0), 0);
+      const speed = enemyTileSpeed(c, s.enemyId, t.id);
+      let p = y;
+      if (speed === 0 && p === H - 1) {
+        hits[k] += dmg;
+        if (leaves) col[p] = null;
+        continue;
+      }
+      for (let step = 0; step < speed; step++) {
+        if (p === H - 1) {
+          hits[k] += dmg;
+          if (leaves) col[p] = null;
+          break;
+        }
+        const below = col[p + 1];
+        if (below?.kind === 'enemy') break;
+        if (below) {
+          if (push <= 0) break;
+          if (below.hp > push) { col[p + 1] = { ...below, hp: below.hp - push }; break; }
+          if (below.kind === 'blessing' && below.id === 'community') lost[k]++;
+        }
+        col[p + 1] = t;
+        col[p] = null;
+        p++;
+      }
+    }
+    gen = fall(s, c, col, x, gen, early);
+  }
+  return { hits, lost };
+}
+
+/** Every column's forecast on board `b`. */
+const forecast = (s: BattleState, c: Content, b: Board) => Array.from({ length: W }, (_, x) => forecastColumn(s, c, b, x));
+
+/**
+ * The forecast's cost in hits: per coming enemy turn, the hits that get past your cover, weighted by turn. This turn's
+ * cover is your Block plus Community's; later turns', Community's less 3 per Community tile broken by then (a broken
+ * tile usually breaks its line of 3, and the rest of it leaves at the end of the turn).
+ */
+function forecastCost(o: Outlook, cols: { hits: number[]; lost: number[] }[]): number {
+  let cost = 0, lost = 0;
+  for (let k = 0; k < HORIZON; k++) {
+    const hits = cols.reduce((n, col) => n + col.hits[k], 0);
+    const cover = k === 0 ? o.cover : Math.max(0, o.communityNow - 3 * lost);
+    cost += o.weights[k] * Math.max(0, hits - cover);
+    lost += cols.reduce((n, col) => n + col.lost[k], 0);
+  }
+  return cost;
 }
 
 /** Incoming damage per coming enemy turn: [this one, the next, …]. */
@@ -167,6 +280,14 @@ interface Outlook {
   rush: boolean;
   /** Rush fights: value of clearing 1 tile in each column (PULL_W per enemy tile waiting above it). */
   pull: number[];
+  /** Block Community gives at the end of this turn on the board as it is. */
+  communityNow: number;
+  /** How much each coming enemy turn counts (turnWeights). */
+  weights: number[];
+  /** The forecast's cost on the board as it is (forecastCost). */
+  costNow: number;
+  /** Whether swaps are scored by the forecast: only when the fight ends on a turn (see botMove). */
+  swapForecast: boolean;
 }
 
 function outlook(s: BattleState, c: Content): Outlook {
@@ -178,7 +299,8 @@ function outlook(s: BattleState, c: Content): Outlook {
     if (k === 2) soon.set(t.uid, bottomDamage(c, t.id));
   });
   const incoming = [...threat.values()].reduce((a, b) => a + b, 0);
-  const cover = s.player.block + communityBlock(s, s.board, c);
+  const communityNow = communityBlock(s, s.board, c);
+  const cover = s.player.block + communityNow;
   const share = momentumShare(s, c);
   const dmgW = killToWin(c, s.enemyId) ? DMG_W : 0;
   const rush = isRush(s);
@@ -186,17 +308,17 @@ function outlook(s: BattleState, c: Content): Outlook {
   // Momentum: a damage set's DMG_W per point of bonus, scaled by how often the bonus matters. Worthless (a small cost
   // for spending the tiles) when every hit already kills, or when damage is worthless in itself (stalling).
   const momentumPoint = share > 0 && dmgW > 0 ? (dmgW / c.config.momentumPerBonus) * share : -0.5;
-  return { c, threat, soon, incoming, cover, need: Math.max(0, incoming - cover), momentumPoint, dmgW, rush, pull };
+  const o: Outlook = {
+    c, threat, soon, incoming, cover, need: Math.max(0, incoming - cover), momentumPoint, dmgW, rush, pull, communityNow,
+    // Rush fights don't stall: only this enemy turn's hits count.
+    weights: rush ? turnWeights(s, c).map((w, k) => (k === 0 ? w : 0)) : turnWeights(s, c), costNow: 0, swapForecast: dmgW === 0,
+  };
+  o.costNow = forecastCost(o, forecast(s, c, s.board));
+  return o;
 }
 
 /** Value of gaining `n` Block when `need` of the coming hit isn't covered yet. */
 const blockValue = (o: Outlook, n: number, need = o.need) => BLOCK_W * Math.min(n, need) + o.momentumPoint * Math.max(0, n - need);
-
-/** Avoiding a tile's hit this enemy turn (killing or Locking it): only the part that would get past Block counts. */
-const dangerValue = (o: Outlook, t: Tile) => BLOCK_W * Math.min(o.threat.get(t.uid) ?? 0, o.need);
-
-/** Is there an enemy tile above (x, y) in its column? Clearing under it drops it closer. */
-const enemyAbove = (b: Board, x: number, y: number) => Array.from({ length: y }, (_, yy) => tileAt(b, x, yy)).some((t) => t?.kind === 'enemy');
 
 /** Strengthen worth of one tile (Anoint): per `amount` points. */
 function strengthenWorth(o: Outlook, s: BattleState, t: Tile, x: number, y: number, amount: number, lines: Set<number>): number {
@@ -213,44 +335,50 @@ function strengthenWorth(o: Outlook, s: BattleState, t: Tile, x: number, y: numb
 }
 
 /**
- * The best targets for `n` copies of placement `pl` on `s`'s board, and what they're worth. Damage counts HP dealt,
- * plus the hit avoided when it kills (or Locks) a tile that would hit you. Choose anywhere hits finish tiles off
- * when they can (stacking hits on one tile); shapes try every spot they fit, including hanging off the edge.
+ * The best targets for `n` copies of placement `pl` on `base` (default: `s`'s board), and what they're worth. A hit is
+ * worth its damage (Clear the Board), the junk it breaks (Worship), its Strengthen, and what it changes in the
+ * forecast: kills and Locks that stop hits, Stones that hold a column back, tiles broken under enemy tiles. Choose
+ * anywhere hits finish tiles off when they can (stacking hits on one tile); shapes try every spot they fit,
+ * including hanging off the edge.
  */
-function aim(o: Outlook, s: BattleState, pl: Placement, n: number): { targets: Pos[]; v: number } {
-  const b = s.board;
-  const hpLeft = new Map<number, number>();
-  const hp = (t: Tile) => hpLeft.get(t.uid) ?? t.hp;
+function aim(o: Outlook, s: BattleState, pl: Placement, n: number, base: Board = s.board): { targets: Pos[]; v: number } {
+  const c = o.c;
+  const cur: Board = { ...base, cells: [...base.cells] }; // with the hits chosen so far
+  const cols = forecast(s, c, cur);
+  let cost = forecastCost(o, cols);
   const allowed = (t: Tile | null): t is Tile => !!t && (!pl.target.filter || pl.target.filter.includes(t.kind));
-  const lines = inLineCells(b);
-  const locked = new Set<number>();
+  const lines = inLineCells(base);
+  const strengthenOnly = pl.apply === 'strengthen' && pl.damage === 0;
+  const brokenInto = pl.onDestroy && (pl.onDestroyHp ?? (pl.onDestroy.kind === 'blessing' ? c.blessings[pl.onDestroy.id]?.hp : 1) ?? 1);
 
-  // One tile under one hit.
-  const tileValue = (t: Tile, x: number, y: number, hits = 1): number => {
-    if (pl.apply === 'strengthen' && pl.damage === 0) return strengthenWorth(o, s, t, x, y, (pl.applyAmount ?? 1) * hits, lines);
-    if (hp(t) <= 0) return 0;
+  /** `hits` hits on cell i of `cells`: damaged (and Locked) if it survives, else broken, or turned into a Stone. */
+  const hitCell = (cells: (Tile | null)[], i: number, hits: number) => {
+    const t = cells[i];
+    if (!t) return;
+    const left = t.hp - pl.damage * hits;
+    if (left > 0) cells[i] = { ...t, hp: left, ...(pl.apply === 'locked' && { lockedUntil: s.round }) };
+    else cells[i] = pl.onDestroy ? { uid: -2, kind: pl.onDestroy.kind, id: pl.onDestroy.id, hp: brokenInto!, maxHp: brokenInto! } : null;
+  };
+  /** The forecast's gain if the board's cells became `cells` (only columns `xs` changed). */
+  const gain = (cells: (Tile | null)[], xs: Iterable<number>) => {
+    const next = [...cols];
+    for (const x of xs) next[x] = forecastColumn(s, c, { ...cur, cells }, x);
+    return { v: BLOCK_W * (cost - forecastCost(o, next)), next };
+  };
+  /** A hit's own worth on one tile, before the forecast. */
+  const own = (t: Tile, x: number, y: number, hits: number): number => {
+    if (strengthenOnly) return strengthenWorth(o, s, t, x, y, (pl.applyAmount ?? 1) * hits, lines);
     const dmg = pl.damage * hits;
-    if (t.kind === 'enemy') {
-      let v = o.dmgW * Math.min(dmg, hp(t));
-      if (dmg >= hp(t)) {
-        v += dangerValue(o, t);
-        // Stalling: a kill that isn't stopping a hit only drops the enemy tiles above it closer.
-        if (o.dmgW === 0 && !o.threat.has(t.uid) && enemyAbove(b, x, y)) v -= 1;
-        v += o.pull[x]; // Rush: a kill also pulls the column down
-      }
-      // Locks: stop a hit; outside rush fights, also delay one coming the turn after.
-      else if (pl.apply === 'locked' && !locked.has(t.uid)) v += dangerValue(o, t) + (o.rush ? 0 : 0.25 * BLOCK_W * (o.soon.get(t.uid) ?? 0));
-      return v;
-    }
+    if (t.kind === 'enemy') return o.dmgW * Math.min(dmg, t.hp) + (dmg >= t.hp ? o.pull[x] : 0); // Rush: a kill also pulls the column down
     // Rush: breaking any other tile pulls its column down, towards the enemy tiles waiting above.
-    const pullV = dmg >= hp(t) ? o.pull[x] : 0;
-    // Junk-only hits (Worship): each junk tile broken, unless it drops an enemy tile closer (rush fights want that).
-    if (t.kind === 'junk' && pl.target.filter && dmg >= hp(t)) return (enemyAbove(b, x, y) && !o.rush ? -JUNK_W : JUNK_W) + pullV;
+    const pullV = dmg >= t.hp ? o.pull[x] : 0;
+    if (t.kind === 'junk' && pl.target.filter && dmg >= t.hp) return JUNK_W + pullV;
     return pullV;
   };
-  const hitTile = (t: Tile, hits = 1) => {
-    hpLeft.set(t.uid, hp(t) - pl.damage * hits);
-    if (pl.apply === 'locked') locked.add(t.uid);
+  const commit = (cells: (Tile | null)[], next: typeof cols) => {
+    cur.cells = cells;
+    cols.splice(0, W, ...next);
+    cost = forecastCost(o, cols);
   };
 
   const targets: Pos[] = [];
@@ -259,29 +387,36 @@ function aim(o: Outlook, s: BattleState, pl: Placement, n: number): { targets: P
     let left = n;
     while (left > 0) {
       // Best value per hit: finish a tile off in k hits (if there are k left), or one hit on it.
-      let best: { p: Pos; k: number; per: number } | null = null;
+      let best: { p: Pos; k: number; per: number; cells: (Tile | null)[]; next: typeof cols } | null = null;
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const t = tileAt(b, x, y);
+        const t = tileAt(cur, x, y);
         if (!allowed(t)) continue;
         const options = [1];
-        if (pl.damage > 0 && hp(t) > pl.damage) {
-          const k = Math.ceil(hp(t) / pl.damage);
+        if (pl.damage > 0 && t.hp > pl.damage) {
+          const k = Math.ceil(t.hp / pl.damage);
           if (k <= left) options.push(k);
         }
         for (const k of options) {
-          const per = tileValue(t, x, y, k) / k;
-          if (!best || per > best.per) best = { p: { x, y }, k, per };
+          const cells = [...cur.cells];
+          let v = own(t, x, y, k), next = cols;
+          if (!strengthenOnly) {
+            hitCell(cells, y * W + x, k);
+            const g = gain(cells, [x]);
+            v += g.v;
+            next = g.next;
+          }
+          const per = v / k;
+          if (!best || per > best.per) best = { p: { x, y }, k, per, cells, next };
         }
       }
       if (!best) break;
-      const t = tileAt(b, best.p.x, best.p.y)!;
-      hitTile(t, best.k);
+      commit(best.cells, best.next);
       for (let i = 0; i < best.k; i++) targets.push(best.p);
       total += best.per * best.k;
       left -= best.k;
     }
     // Nothing it can hit: any valid tile, so the placement still resolves.
-    const any = targets[0] ?? b.cells.map((t, i) => (allowed(t) ? { x: i % W, y: Math.floor(i / W) } : null)).find(Boolean) ?? { x: 0, y: H - 1 };
+    const any = targets[0] ?? base.cells.map((t, i) => (allowed(t) ? { x: i % W, y: Math.floor(i / W) } : null)).find(Boolean) ?? { x: 0, y: H - 1 };
     while (targets.length < n) targets.push(any);
     return { targets, v: total };
   }
@@ -290,21 +425,24 @@ function aim(o: Outlook, s: BattleState, pl: Placement, n: number): { targets: P
   const offs = pl.target.type === 'shape' ? pl.target.cells : Array.from({ length: pl.target.length }, (_, i) => ({ x: i, y: 0 }));
   const spanX = Math.max(...offs.map((p) => p.x)), spanY = Math.max(...offs.map((p) => p.y));
   for (let k = 0; k < n; k++) {
-    let best: Pos = { x: 0, y: 0 }, bestV = -Infinity;
+    let best: Pos = { x: 0, y: 0 }, bestV = -Infinity, bestCells = cur.cells, bestNext = cols;
     for (let y = -spanY; y < H; y++) for (let x = -spanX; x < W; x++) {
-      const cells = placementCells(s, pl, { x, y });
-      if (!cells) continue;
+      const spots = placementCells(s, pl, { x, y });
+      if (!spots) continue;
+      const cells = [...cur.cells];
+      const xs = new Set<number>();
       let v = 0;
-      for (const p of cells) {
-        const t = tileAt(b, p.x, p.y);
-        if (allowed(t)) v += tileValue(t, p.x, p.y);
+      for (const p of spots) {
+        const t = tileAt(cur, p.x, p.y);
+        if (!allowed(t)) continue;
+        v += own(t, p.x, p.y, 1);
+        if (!strengthenOnly) { hitCell(cells, p.y * W + p.x, 1); xs.add(p.x); }
       }
-      if (v > bestV) { bestV = v; best = { x, y }; }
+      let next = cols;
+      if (xs.size) { const g = gain(cells, xs); v += g.v; next = g.next; }
+      if (v > bestV) { bestV = v; best = { x, y }; bestCells = cells; bestNext = next; }
     }
-    for (const p of placementCells(s, pl, best) ?? []) {
-      const t = tileAt(b, p.x, p.y);
-      if (allowed(t)) hitTile(t);
-    }
+    commit(bestCells, bestNext);
     targets.push(best);
     total += Math.max(0, bestV);
   }
@@ -344,7 +482,7 @@ const shapeOf = (cells: Pos[]) => {
  * the bot would aim them), plus the Block it gains and the tiles it turns into Community. Momentum is spent by the
  * first damaging set (`spend.momentum`).
  */
-function setValue(o: Outlook, t: BattleState, set: FoundSet, spend: { momentum: number }): { v: number; block: number; community: number } {
+function setValue(o: Outlook, t: BattleState, set: FoundSet, spend: { momentum: number }, after: Board): { v: number; block: number; community: number } {
   const c = o.c;
   const n = set.cells.length + set.bonus;
   const tool = set.key.startsWith('tool:') ? t.tools[set.key.slice(5)] : null;
@@ -377,7 +515,8 @@ function setValue(o: Outlook, t: BattleState, set: FoundSet, spend: { momentum: 
           : Array.from({ length: e.targets.length }, (_, i) => ({ x: i, y: 0 }));
       target = { type: 'shape', cells, ...(filter && { filter }) };
     } else continue;
-    v += aim(o, t, { target, damage, source: '', apply: e.apply, applyAmount: e.applyAmount }, count).v;
+    const onDestroy = e.onDestroy && { onDestroy: e.onDestroy, ...(tool?.fruit.patience ? { onDestroyHp: (c.blessings[e.onDestroy.id]?.hp ?? 1) + tool.fruit.patience } : {}) };
+    v += aim(o, t, { target, damage, source: '', apply: e.apply, applyAmount: e.applyAmount, ...onDestroy }, count, after).v;
   }
   return { v, block, community };
 }
@@ -405,29 +544,44 @@ export function botMove(s: BattleState, rnd: () => number, c: Content = content,
     const sets = findSets(t);
     let v = 0, block = 0, newCommunity = 0;
     const spend = { momentum: Math.floor(s.player.momentum / c.config.momentumPerBonus) };
+    // The board once the sets clear and everything falls (Fellowship's set cells stay, as Community).
     const cleared = new Set<number>(), replace = new Map<number, Tile>();
     for (const set of sets) {
-      const r = setValue(o, t, set, spend);
+      for (const p of [...set.cells, ...set.support]) cleared.add(p.y * W + p.x);
+      const tool = set.key.startsWith('tool:') ? t.tools[set.key.slice(5)] : null;
+      if (tool && (c.tools[tool.toolId].triggers.setFormed ?? []).some((e) => e.type === 'becomes')) {
+        for (const p of set.cells) replace.set(p.y * W + p.x, { uid: -1 - replace.size, kind: 'blessing', id: 'community', hp: 1, maxHp: 1 });
+      }
+    }
+    const after = sets.length ? settled(t.board, cleared, replace) : t.board;
+    for (const set of sets) {
+      const r = setValue(o, t, set, spend, after);
       v += r.v;
       block += r.block;
-      newCommunity += r.community;
-      for (const p of [...set.cells, ...set.support]) cleared.add(p.y * W + p.x);
-      if (r.community) for (const p of set.cells) replace.set(p.y * W + p.x, { uid: -1 - replace.size, kind: 'blessing', id: 'community', hp: 1, maxHp: 1 });
+    }
+    // New Community counts only where it ends up in a line of 3+: a loose one leaves at the end of the turn.
+    if (replace.size) {
+      const lines = inLineCells(after);
+      newCommunity = after.cells.filter((tl, i) => tl && tl.uid < 0 && tl.id === 'community' && lines.has(i)).length;
     }
     // Defence this enemy turn: Block gained, and Community gained or lost (a set clearing under a Community line can
     // break it). Only the part of the hit that gets past Block counts; extra Block becomes Momentum.
-    const community = sets.length ? communityBlock(s, settled(t.board, cleared, replace), c) : communityNow;
+    const community = sets.length ? communityBlock(s, after, c) : communityNow;
     const needAfter = Math.max(0, o.incoming - (o.cover - communityNow + community));
     v += BLOCK_W * (o.need - needAfter) + blockValue(o, block, needAfter);
     // Rush: every tile a set clears pulls its column down, towards the enemy tiles waiting above.
     if (o.rush) for (const i of cleared) if (!replace.has(i)) v += o.pull[i % W];
-    // Community's later turns: worth Block each turn hits come, less the further off; clutter otherwise (and in
-    // rush fights, where stalling loses).
+    // Community's later turns (lined-up Community only): worth Block each turn hits come, less the further off;
+    // clutter otherwise (and in rush fights, where stalling loses).
     if (newCommunity) {
       v += longHaul && !o.rush ? byTurn.slice(1).reduce((sum, d, k) => sum + BLOCK_W * Math.min(newCommunity, d) * later[k], 0) : -0.5 * newCommunity;
     }
-    // Pushing an enemy tile up (it was below its partner) buys time; rush fights don't want time.
-    if (!o.rush && dy === 1 && b.kind === 'enemy' && a.kind !== 'enemy') v += (y + 2) / 3;
+    // Survive: enemy tiles moved by the swap, or falling when its sets clear, change the hits over the coming turns.
+    // Clear the Board: every enemy tile must reach you or die before you win, so meeting them sooner isn't a cost in
+    // itself (ending the fight sooner is what saves damage); the sims play worse scoring it, even for this turn only.
+    // There, pushing an enemy tile up (it was below its partner) is a small bonus; rush fights don't want time.
+    if (o.swapForecast) v += BLOCK_W * (o.costNow - forecastCost(o, forecast(s, c, after)));
+    else if (!o.rush && dy === 1 && b.kind === 'enemy' && a.kind !== 'enemy') v += (y + 2) / 3;
     v += rnd() * 0.01;
     if (v > bestV) { bestV = v; best = [{ x, y }, { x: x + dx, y: y + dy }]; }
   }
