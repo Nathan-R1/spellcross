@@ -28,7 +28,8 @@ export const enemyTiles: Record<string, EnemyTileDef> = {
     },
   },
   depression: {
-    id: 'depression', name: 'Depression', icon: 'tools/dud/depression.png', color: '#3b4a5c', hp: 3, speed: 0, description: '',
+    id: 'depression', name: 'Depression', icon: 'tools/dud/depression.png', color: '#3b4a5c', hp: 3, speed: 0, actsAboveBoard: true,
+    description: 'Acts above the board: in the 8 rows above the board it spreads too, and from the lowest of them onto the board.',
     triggers: {
       // 1 damage to a random neighbour; if it breaks, Depression takes its place (Stones, 3 HP, take three hits).
       onActivate: [{ type: 'attack', targets: { type: 'adjacent', pick: 1, filter: ['tool', 'junk', 'blessing'] }, dmg: 1, onDestroy: { kind: 'enemy', id: 'depression' } }],
@@ -82,10 +83,19 @@ export const enemies: Record<string, EnemyDef> = {
   },
   all_quiet: {
     id: 'all_quiet', name: 'All Quiet', tier: 'elite', portrait: 'portraits/all_quiet.svg', talents: [40, 60],
-    description: 'Depression zigzags down both edge pairs of columns over the top 4 rows of the board: 8 Depressions, all on the board. '
+    description: 'Depression zigzags down both edge pairs of columns over rows 3 to 6 of the board: 8 Depressions, all on the board. '
       + 'Nothing more comes, but each Depression spreads to a tile next to it every enemy turn.',
-    // Rows 1–4 normal. Rows 5–8: the Depression zigzag (mirrored: outer column on rows 6 and 8, inner on 5 and 7).
-    generator: [N, N, N, N, zig(1), zig(0), zig(1), zig(0)],
+    // Rows 1–2 normal. Rows 3–6: the Depression zigzag (mirrored: outer column on rows 4 and 6, inner on 3 and 5). Rows 7–8 normal.
+    generator: [N, N, zig(1), zig(0), zig(1), zig(0), N, N],
+  },
+  success_of_others: {
+    id: 'success_of_others', name: 'Success of Others', tier: 'normal', portrait: 'portraits/all_quiet.svg', talents: [20, 30],
+    description: 'An empty board, and 2 Depressions side by side in the middle two columns at the top of the 8 rows waiting above it. '
+      + 'Depression acts above the board: they spread down through the tiles waiting to fall, and onto the board once they reach it. '
+      + 'Clear Everything to win: no enemy tiles on the board or still to come.',
+    // Rows 1–15 normal (the board, then 7 rows above it). Row 16, the top of the 8 rows above the board: . . . D D . . .
+    generator: [...Array<GeneratedRow>(15).fill(N), { cells: [null, null, null, 'depression', 'depression', null, null, null] }],
+    winConditions: [{ type: 'clearAll' }],
   },
   long_night: {
     id: 'long_night', name: 'The Long Night', tier: 'elite', portrait: 'portraits/long_night.svg', talents: [40, 60],
@@ -100,6 +110,7 @@ export const enemies: Record<string, EnemyDef> = {
 export function describeWinCondition(w: WinCondition): { name: string; text: string } {
   switch (w.type) {
     case 'clearBoard': return { name: 'Clear the Board', text: 'No enemy tiles remaining on the board' };
+    case 'clearAll': return { name: 'Clear Everything', text: 'No enemy tiles on the board or still to come' };
     case 'survive': return { name: 'Survive', text: `At the end of ${w.turns} turns you win` };
   }
 }

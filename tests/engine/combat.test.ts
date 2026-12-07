@@ -349,11 +349,11 @@ describe('Greed and Financial Stress', () => {
 });
 
 describe('Depression and All Quiet', () => {
-  it('All Quiet: a mirrored Depression zigzag on the top 4 rows, nothing else, nothing to come', () => {
+  it('All Quiet: a mirrored Depression zigzag on rows 3–6, nothing else, nothing to come', () => {
     const p = createPlayer(content);
     const { state } = createBattle({ player: p, enemyId: 'all_quiet', loadout: ['t1', 't2', 't3'], seed: 7 }, content);
     const kind = (id: string) => state.board.cells.map((t, i) => (t?.id === id ? i : -1)).filter((i) => i >= 0);
-    expect(kind('depression')).toEqual([0, 7, 9, 14, 16, 23, 25, 30]); // (0,0) (7,0) (1,1) (6,1) (0,2) (7,2) (1,3) (6,3)
+    expect(kind('depression')).toEqual([16, 23, 25, 30, 32, 39, 41, 46]); // (0,2) (7,2) (1,3) (6,3) (0,4) (7,4) (1,5) (6,5)
     expect(kind('worry')).toEqual([]);
     expect(enemyToCome(state, content)).toBe(0);
     expect(content.enemies.all_quiet.tier).toBe('elite');
@@ -417,45 +417,101 @@ describe('Depression and All Quiet', () => {
     }
   });
 
-  describe('Depression on the top row: the next tile above the board is a neighbour too', () => {
+  describe('Depression acts above the board (actsAboveBoard): the 8 rows above are positions too', () => {
     // The Depression at (4,0) is boxed in by Depressions, so the tile above the board is its only target.
     const boxed = () => makeBattle({ rows: base({ 0: 'msmDDDsm', 1: 'smsmDmsm' }) });
+    const depressions = (st: BattleState) => st.board.cells.filter((t) => t?.id === 'depression').length
+      + (st.above ?? []).flat().filter((t) => t.id === 'depression').length;
 
-    it('generates that tile, breaks it, and spreads into it: it drops in next, shows in Coming next and counts as to come', () => {
+    it('from the top row it can spread into the next tile above: it drops in next, shows in Coming next and counts as to come', () => {
       const s = boxed();
       const before = enemyToCome(s, c);
       const r = endTurn(s, c);
-      expect(r.state.ahead?.[4]).toMatchObject({ kind: 'enemy', id: 'depression', hp: 3 });
-      expect(r.state.genPos[4]).toBe(s.genPos[4] + 1); // the generator moved past the tile it generated
+      expect(r.state.above?.[4][0]).toMatchObject({ kind: 'enemy', id: 'depression', hp: 3 });
+      expect(r.state.genPos[4]).toBeGreaterThan(s.genPos[4]); // the generator moved past the tiles it generated
       expect(enemyToCome(r.state, c)).toBeGreaterThanOrEqual(before + 1);
       const view = r.events[r.events.length - 1].after;
-      expect(view.ahead[4]).toBe('depression');
-      const grid = upcomingGrid(c, r.state.enemyId, view.genPos, 8, view.ahead);
-      expect(grid[7][4]).toBe('depression'); // the bottom row is the next tile to drop
+      expect(view.above[4][0]).toBe('depression');
+      expect(upcomingGrid(c, r.state.enemyId, view.genPos, 8, view.above)[7][4]).toBe('depression'); // bottom row = next to drop
       expect(r.events.some((e) => e.event.type === 'effect' && /spread into the next tile above the board/.test(e.event.text))).toBe(true);
     });
 
-    it('an early tile is the next one to drop into its column', () => {
+    it('a tile generated early is the next to drop into its column', () => {
       // Prayer ×3 along the bottom of columns 0–2: each column refills one tile, column 0's from its early tile.
       const s = makeBattle({ rows: base({ 7: 'PPsPsmsm' }) });
-      s.ahead = [{ uid: 900, kind: 'enemy', id: 'depression', hp: 3, maxHp: 3 }, null, null, null, null, null, null, null];
+      s.above = [[{ uid: 900, kind: 'enemy', id: 'depression', hp: 3, maxHp: 3 }], [], [], [], [], [], [], []];
       const r = playerMove(s, { x: 2, y: 7 }, { x: 3, y: 7 }, c);
       expect(at(r.state, 0, 0)?.uid).toBe(900);
-      expect(r.state.ahead?.[0]).toBeNull();
+      expect(r.state.above?.[0]).toEqual([]);
       expect(r.state.genPos[0]).toBe(s.genPos[0]); // nothing new generated for that column
     });
 
     it("hitting a Stone above the board only cracks it (no spread), and an enemy tile there isn't a target", () => {
       const s = boxed();
-      s.ahead = [null, null, null, null, { uid: 901, kind: 'blessing', id: 'stone', hp: 3, maxHp: 3 }, null, null, null];
-      expect(endTurn(s, c).state.ahead?.[4]).toMatchObject({ uid: 901, id: 'stone', hp: 2 });
-      s.ahead[4] = { uid: 902, kind: 'enemy', id: 'worry', hp: 1, maxHp: 1 };
-      expect(endTurn(s, c).state.ahead?.[4]).toMatchObject({ uid: 902, id: 'worry', hp: 1 });
+      s.above = [[], [], [], [], [{ uid: 901, kind: 'blessing', id: 'stone', hp: 3, maxHp: 3 }], [], [], []];
+      expect(endTurn(s, c).state.above?.[4][0]).toMatchObject({ uid: 901, id: 'stone', hp: 2 });
+      s.above[4] = [{ uid: 902, kind: 'enemy', id: 'worry', hp: 1, maxHp: 1 }];
+      expect(endTurn(s, c).state.above?.[4][0]).toMatchObject({ uid: 902, id: 'worry', hp: 1 });
     });
 
-    it('only from the top row', () => {
-      const r = endTurn(makeBattle({ rows: base({ 1: 'msmDDDsm', 2: 'smsmDmsm' }) }), c);
-      expect(r.state.ahead?.every((t) => !t) ?? true).toBe(true);
+    it('a Depression above the board spreads there, or down onto the board from the lowest row above', () => {
+      const where = new Set<string>();
+      for (let seed = 1; seed <= 20; seed++) {
+        const s = makeBattle({ rows: base({}), state: (x) => { x.rng = seed; } });
+        s.above = [[], [], [], [{ uid: 903, kind: 'enemy', id: 'depression', hp: 3, maxHp: 3 }], [], [], [], []];
+        const r = endTurn(s, c);
+        expect(depressions(r.state)).toBe(2); // it spread exactly once (everything it can reach here is 1 HP)
+        // Columns stay in order: every column's early tiles start at the next row of the generator.
+        for (const col of r.state.above ?? []) expect(col.every(Boolean)).toBe(true);
+        where.add(r.state.board.cells.some((t) => t?.id === 'depression') ? 'board' : 'above');
+      }
+      expect(where).toEqual(new Set(['board', 'above']));
+    });
+
+    it('an old save with one early tile per column still loads', () => {
+      const s = makeBattle({ rows: base({ 7: 'PPsPsmsm' }) });
+      s.ahead = [{ uid: 904, kind: 'enemy', id: 'depression', hp: 3, maxHp: 3 }, null, null, null, null, null, null, null];
+      const r = playerMove(s, { x: 2, y: 7 }, { x: 3, y: 7 }, c);
+      expect(at(r.state, 0, 0)?.uid).toBe(904);
+      expect(r.state.ahead).toBeUndefined();
+    });
+
+    it('the flag is on Depression only, and its popup says so', () => {
+      expect(Object.values(content.enemyTiles).filter((t) => t.actsAboveBoard).map((t) => t.id)).toEqual(['depression']);
+      expect(content.enemyTiles.depression.description).toMatch(/Acts above the board/);
+    });
+  });
+
+  describe('Success of Others', () => {
+    const start = (seed = 7) => createBattle({ player: createPlayer(content), enemyId: 'success_of_others', loadout: ['t1', 't2', 't3'], seed }, content).state;
+
+    it('an empty board, 2 Depressions at the top of the 8 rows above: . . . D D . . .', () => {
+      const s = start();
+      expect(s.board.cells.some((t) => t?.kind === 'enemy')).toBe(false);
+      expect(s.outcome).toBeNull(); // Clear Everything: they're still to come
+      expect(enemyToCome(s, content)).toBe(2);
+      expect(upcomingGrid(content, 'success_of_others', s.genPos)[0]).toEqual([null, null, null, 'depression', 'depression', null, null, null]);
+      expect(winConditions(content, 'success_of_others')).toEqual([{ type: 'clearAll' }]);
+    });
+
+    it('on the first enemy turn both Depressions appear above the board and spread down through the waiting tiles', () => {
+      const r = endTurn(start(), content);
+      expect(r.state.above?.[3]).toHaveLength(8);
+      expect(r.state.above?.[3][7]).toMatchObject({ id: 'depression' });
+      expect(r.state.above?.[4][7]).toMatchObject({ id: 'depression' });
+      expect((r.state.above ?? []).flat().filter((t) => t.id === 'depression')).toHaveLength(4);
+      expect(r.state.outcome).toBeNull();
+    });
+
+    it('Clear Everything: won once the board has no enemy tiles and none are still to come', () => {
+      const won = (genPos: number) => {
+        const s = makeBattle({ rows: base({ 0: 'msmsmsms', 7: 'PPsPsmsm' }) });
+        s.enemyId = 'success_of_others';
+        s.genPos = Array(8).fill(genPos);
+        return playerMove(s, { x: 2, y: 7 }, { x: 3, y: 7 }, content).state.outcome;
+      };
+      expect(won(8)).toBeNull(); // the two Depressions are still to come
+      expect(won(16)).toBe('victory');
     });
   });
 

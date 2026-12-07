@@ -10,11 +10,14 @@ import { TRIGGERS, type Effect, type TileDef, type TileRef } from '../../src/eng
 const c = content;
 
 describe('content validation', () => {
-  it('every enemy generator names real enemy tiles and starts with at least one on the board', () => {
+  it('every enemy generator names real enemy tiles, and starts with one on the board unless it must be cleared after they arrive', () => {
     for (const e of Object.values(c.enemies)) {
       const ids = (rows: typeof e.generator) => rows.flatMap((r) => [0, 1, 2, 3, 4, 5, 6, 7].map((x) => genCell(r, x)).filter((id): id is string => !!id));
       for (const id of ids(e.generator)) expect(c.enemyTiles[id], id).toBeDefined();
-      expect(ids(e.generator.slice(0, c.config.board.height)).length, e.id).toBeGreaterThan(0);
+      // Clear the Board on an empty board would be won at once; Clear Everything waits for what's to come.
+      const clearAll = e.winConditions?.some((w) => w.type === 'clearAll') && !e.winConditions.some((w) => w.type === 'clearBoard');
+      if (clearAll) expect(generatorEnemyTiles(e, c.config.board.width), e.id).toBeGreaterThan(0);
+      else expect(ids(e.generator.slice(0, c.config.board.height)).length, e.id).toBeGreaterThan(0);
       for (const r of e.generator) if (typeof r === 'object' && 'cells' in r) expect(r.cells).toHaveLength(c.config.board.width);
     }
   });

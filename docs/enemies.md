@@ -70,9 +70,24 @@ Claims and clashes for On activate are in [tile-effects § 3.3](tile-effects.md#
 | HP | 3 |
 | Speed | 0: it never moves itself (but falls with gravity like any tile) |
 | Each step | (hidden) |
-| On activate | Attack **1 random adjacent tool, junk or blessing** for **1 damage**; if it breaks, **Depression takes its place** (On destroy: Create [Depression]). Tools, junk and Community (1 HP) turn in one hit; a Stone (3 HP) cracks and takes three hits to turn. Depressions act in reading order (top-left first) and each picks from its neighbours as they are then, so once a tile has turned, the next Depression can't pick it; two Depressions next to the same Stone can both hit it. Enemy tiles are never picked. A tile that turned this turn doesn't spread until next turn. Greed's junk is created first, so Depression can then hit that junk. **On the top row, the column's next tile above the board is a neighbour too**: while it hasn't been generated it's always a candidate (it could be anything). If picked, it's generated then and there (the generator moves on past it) and attacked as if it were on the board: a tool or junk breaks and becomes Depression, a Stone just cracks, an enemy tile isn't a target so nothing happens. That tile is the next to drop into the column (keeping any damage), shows in Coming next if it's an enemy tile, and counts as to come |
+| On activate | Attack **1 random adjacent tool, junk or blessing** for **1 damage**; if it breaks, **Depression takes its place** (On destroy: Create [Depression]). Tools, junk and Community (1 HP) turn in one hit; a Stone (3 HP) cracks and takes three hits to turn. Depressions act in reading order (top-left first) and each picks from its neighbours as they are then, so once a tile has turned, the next Depression can't pick it; two Depressions next to the same Stone can both hit it. Enemy tiles are never picked. A tile that turned this turn doesn't spread until next turn. Greed's junk is created first, so Depression can then hit that junk. **Acts above the board** (`actsAboveBoard`, said in its popup): see below |
 | At bottom | Dmg 1 to you (once per enemy turn) |
 | Art | `tools/dud/depression.png`: a grey-white puddle (the slime art recoloured) |
+
+**Acts above the board.** The 8 rows above the board (the Coming next picture) are positions too. Their tiles are
+generated only when something reaches them, nearest first, so each column still comes in generator order; the
+generator moves on past whatever is generated early.
+
+- Once a Depression is within those 8 rows it's generated there (with the tiles below it in its column), and its
+  On activate runs there like on the board, before the board's (it's above, so first in reading order). Its
+  neighbours are the cells above, beside and below it, so from the lowest row above it can spread **down onto the
+  board**, and a top-row Depression on the board can spread **up** into the row above.
+- A neighbour above the board that hasn't been generated yet is always a candidate (it could be anything). If it's
+  picked it's generated then and there and attacked as if it were on the board: a tool or junk breaks and becomes
+  Depression, a Stone just cracks, and an enemy tile isn't a target, so nothing happens.
+- Tiles generated early drop in first when their column refills (keeping any damage), show in Coming next if they're
+  enemy tiles, and count as to come.
+- Only Depression has the flag. Other enemy tiles above the board wait to fall in as before.
 
 ### Grief
 
@@ -169,7 +184,7 @@ You win the moment no Worries are on the board, even if more are still to come
 
 | | |
 |---|---|
-| Generator | Rows 1–4 normal. Rows **5–8**: a **Depression zigzag** in both edge pairs of columns, mirrored: from the top, (0,0) and (7,0), (1,1) and (6,1), (0,2) and (7,2), (1,3) and (6,3). Then normal forever |
+| Generator | Rows 1–2 normal. Rows **3–6**: a **Depression zigzag** in both edge pairs of columns, mirrored: from the top, (0,2) and (7,2), (1,3) and (6,3), (0,4) and (7,4), (1,5) and (6,5). Rows 7–8 normal, then normal forever |
 | On the board at the start | All 8 Depressions |
 | Total | **8** Depressions, nothing to come. Depression spreads, so more appear during the fight |
 | Actions | None |
@@ -179,6 +194,18 @@ You win the moment no Worries are on the board, even if more are still to come
 no Worries the bot averages about 9.5 damage and wins about half the time, but it depends on the loadout:
 loadouts with Prophecy win 58–100%, and loadouts without it win 0–17%. See
 [combat-tuning.md § 5](combat-tuning.md#5-measurements).
+
+### Success of Others
+
+| | |
+|---|---|
+| Generator | Rows 1–15 normal: the board starts with **no enemy tiles**. Row **16**, the top of the 8 rows above the board: `. . . D D . . .` (Depression in the middle two columns) |
+| On the board at the start | None |
+| Total | **2** Depressions, both to come. They act above the board, so on the first enemy turn they appear there and spread down through the tiles waiting to fall, and onto the board once they reach it |
+| Win condition | **Clear Everything - No enemy tiles on the board or still to come** (Clear the Board would be won at once on an empty board) |
+| Actions | None |
+| Reward *(tune)* | 20–30 Talents (normal tier) |
+| Portrait | Reuses `portraits/all_quiet.svg` until it has its own |
 
 ### The Long Night (elite)
 
@@ -229,7 +256,7 @@ interface EnemyDef {
   portrait: string;
   generator: GeneratedRow[]; // bottom of the board upwards; normal forever after the end
   actions: EnemyAction[];    // default []
-  winConditions?: WinCondition[]; // any one wins; default [{ type: 'clearBoard' }] (combat.md § 6)
+  winConditions?: WinCondition[]; // any one wins; default [{ type: 'clearBoard' }]; also 'clearAll', 'survive' (combat.md § 6)
 }
 type WinCondition = { type: 'clearBoard' } | { type: 'survive'; turns: number };
 ```

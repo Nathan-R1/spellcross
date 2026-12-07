@@ -108,7 +108,7 @@ export function enemyToCome(s: BattleState, c: Content): number {
   const gen = c.enemies[s.enemyId].generator;
   let n = 0;
   for (let x = 0; x < s.board.width; x++) for (let r = s.genPos[x]; r < gen.length; r++) if (genCell(gen[r], x)) n += 1;
-  return n + (s.ahead ?? []).filter((t) => t?.kind === 'enemy').length;
+  return n + (s.above ?? []).flat().filter((t) => t.kind === 'enemy').length;
 }
 
 export function snapshot(s: BattleState, c: Content): ViewSnapshot {
@@ -123,21 +123,52 @@ export function snapshot(s: BattleState, c: Content): ViewSnapshot {
     enemyOnBoard: enemyCount(s.board),
     enemyToCome: enemyToCome(s, c),
     genPos: [...s.genPos],
-    ahead: aheadIds(s),
+    above: (s.above ?? []).map((col) => col.map((t) => (t.kind === 'enemy' ? t.id : null))),
   };
 }
 
-/** Enemy tile ids generated early above each column (BattleState.ahead), or null. */
-const aheadIds = (s: BattleState) => Array.from({ length: s.board.width }, (_, x) => {
-  const t = s.ahead?.[x];
-  return t?.kind === 'enemy' ? t.id : null;
-});
+// ---------------------------------------------------------------- the rows above the board
+// The ABOVE rows over the board are positions too, with y from -1 (just above the top row) up to -ABOVE. Their tiles
+// are generated only when something reaches them (BattleState.above), nearest first, so the generator stays in order.
 
-/** Column x's next tile, generating it now if it hasn't been (Depression attacking above the board). */
-function aheadTile(ctx: Ctx, x: number): Tile {
-  const s = ctx.s;
-  s.ahead ??= Array.from({ length: s.board.width }, () => null);
-  return (s.ahead[x] ??= generatedTile(ctx, s.genPos[x]++, x));
+/** How many rows above the board count as positions (the Coming next picture shows the same 8). */
+export const ABOVE = 8;
+
+/** Column x's tiles generated above the board, nearest first (created on first use). */
+function aboveCol(s: BattleState, x: number): Tile[] {
+  s.above ??= Array.from({ length: s.board.width }, () => []);
+  return s.above[x];
+}
+
+/** The tile at depth d above column x (0 = just above the board), generating it and those below it if needed. */
+function aboveTile(ctx: Ctx, x: number, d: number): Tile {
+  const col = aboveCol(ctx.s, x);
+  while (col.length <= d) col.push(generatedTile(ctx, ctx.s.genPos[x]++, x));
+  return col[d];
+}
+
+/** A board index for on-board cells, or -(1 + d * width + x) for depth d above column x. */
+const posIndex = (b: Board, p: Pos) => (p.y >= 0 ? idx(b, p.x, p.y) : -(1 + (-p.y - 1) * b.width + p.x));
+const indexPos = (b: Board, i: number): Pos => (i >= 0 ? { x: i % b.width, y: Math.floor(i / b.width) }
+  : { x: (-i - 1) % b.width, y: -Math.floor((-i - 1) / b.width) - 1 });
+
+/**
+ * Generate every actsAboveBoard tile (Depression) the generator has within the rows above the board, with the
+ * tiles below it in its column, so it can act there.
+ */
+function revealActors(ctx: Ctx) {
+  const { s, c } = ctx;
+  const gen = c.enemies[s.enemyId].generator;
+  for (let x = 0; x < s.board.width; x++) {
+    const have = aboveCol(s, x).length;
+    for (let d = ABOVE - 1; d >= have; d--) {
+      const id = genCell(gen[s.genPos[x] + d - have], x);
+      if (id && c.enemyTiles[id]?.actsAboveBoard) {
+        aboveTile(ctx, x, d);
+        break;
+      }
+    }
+  }
 }
 
 function emit(ctx: Ctx, event: BattleEvent) {
@@ -146,6 +177,11 @@ function emit(ctx: Ctx, event: BattleEvent) {
 
 function begin(state: BattleState, c: Content): Ctx {
   const s = structuredClone(state);
+  // Old saves: at most one early tile per column, before the rows above the board were a grid.
+  if (s.ahead) {
+    s.above = s.ahead.map((t) => (t ? [t] : []));
+    delete s.ahead;
+  }
   return { s, c, rng: createRng(s.rng), events: [] };
 }
 
@@ -590,23 +626,29 @@ function tileBaseHp(ctx: Ctx, ref: TileRef): number {
 
 /** The tiles a game-chosen target picks around `at` (Below, Adjacent), as board indexes. You → []. */
 /**
- * With `above`, an Adjacent target from the top row may also pick the column's next tile above the board, returned
- * as -(x + 1): always a candidate while it's still ungenerated (it might be anything), else only if it matches.
+ * With `above`, Adjacent also reaches the rows above the board (from the top row, or from a tile up there), as
+ * negative indexes (posIndex). An ungenerated cell up there is always a candidate (it might be anything); a
+ * generated one only if it matches.
  */
 function gameTargets(ctx: Ctx, t: Targets, at: Pos | null, claimed?: Set<number>, above = false): number[] {
   const b = ctx.s.board;
   if (!at) return [];
-  if (t.type === 'below') return tileAt(b, at.x, at.y + 1) ? [idx(b, at.x, at.y + 1)] : [];
+  if (t.type === 'below') return at.y >= 0 && tileAt(b, at.x, at.y + 1) ? [idx(b, at.x, at.y + 1)] : [];
   if (t.type !== 'adjacent') return [];
+  const fits = (n: Tile) => t.filter.includes(n.kind) && (!t.ids || t.ids.includes(n.id));
   const open: number[] = [];
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const n = tileAt(b, at.x + dx, at.y + dy);
-    const i = idx(b, at.x + dx, at.y + dy);
-    if (n && t.filter.includes(n.kind) && (!t.ids || t.ids.includes(n.id)) && !claimed?.has(i)) open.push(i);
-  }
-  if (above && at.y === 0) {
-    const n = ctx.s.ahead?.[at.x];
-    if (!n || (t.filter.includes(n.kind) && (!t.ids || t.ids.includes(n.id)))) open.push(-(at.x + 1));
+    const p = { x: at.x + dx, y: at.y + dy };
+    if (p.x < 0 || p.x >= b.width || p.y >= b.height) continue;
+    if (p.y >= 0) {
+      const n = tileAt(b, p.x, p.y);
+      const i = idx(b, p.x, p.y);
+      if (n && fits(n) && !claimed?.has(i)) open.push(i);
+      continue;
+    }
+    if (!above || p.y < -ABOVE) continue;
+    const n = aboveCol(ctx.s, p.x)[-p.y - 1];
+    if (!n || fits(n)) open.push(posIndex(b, p));
   }
   if (t.pick === 'every') return open;
   const out: number[] = [];
@@ -626,7 +668,7 @@ function applyNow(ctx: Ctx, e: Effect, at: Pos | null): string[] {
     }
     const b = s.board;
     const picked = gameTargets(ctx, e.targets, at, undefined, true);
-    for (const i of picked.filter((i) => i < 0)) attackAhead(ctx, e, -i - 1);
+    for (const i of picked.filter((i) => i < 0)) attackAbove(ctx, e, indexPos(b, i));
     const cells = picked.filter((i) => i >= 0).map((i) => ({ x: i % b.width, y: Math.floor(i / b.width) }));
     const created: number[] = [];
     for (const q of damageAt(ctx, cells, e.dmg)) {
@@ -656,26 +698,30 @@ function applyNow(ctx: Ctx, e: Effect, at: Pos | null): string[] {
 }
 
 /**
- * An Attack on column x's next tile above the board: generate it now, then hit it as if it were on the board. A tile
- * the attack can't target (an enemy tile) is left alone; one that survives keeps its damage; one that breaks becomes
- * On destroy (Depression spreads into it). Either way it is the next tile to drop into that column.
+ * An Attack on a cell above the board: generate it now (with those below it in its column), then hit it as if it
+ * were on the board. A tile the attack can't target (an enemy tile) is left alone; one that survives keeps its
+ * damage; one that breaks becomes On destroy (Depression spreads into it), or with none, the tiles above it close up.
  */
-function attackAhead(ctx: Ctx, e: Effect & { type: 'attack' }, x: number) {
-  const t = aheadTile(ctx, x);
+function attackAbove(ctx: Ctx, e: Effect & { type: 'attack' }, p: Pos) {
+  const d = -p.y - 1;
+  const t = aboveTile(ctx, p.x, d);
   const name = ctx.c.enemyTiles[ctx.by?.startsWith('enemy:') ? ctx.by.slice(6) : '']?.name ?? 'An enemy tile';
+  const where = d === 0 ? 'the next tile above the board' : `a tile ${d + 1} rows above the board`;
   const f = e.targets.type === 'adjacent' ? e.targets : null;
   if (f && (!f.filter.includes(t.kind) || (f.ids && !f.ids.includes(t.id)))) {
-    emit(ctx, { type: 'effect', source: name, text: `${name} reached above the board: the next tile there is already an enemy tile` });
+    emit(ctx, { type: 'effect', source: name, text: `${name} reached ${where}: it's already an enemy tile` });
     return;
   }
   t.hp -= e.dmg;
   if (t.hp > 0) {
-    emit(ctx, { type: 'effect', source: name, text: `${name} hit the next tile above the board (${t.hp} HP left)` });
+    emit(ctx, { type: 'effect', source: name, text: `${name} hit ${where} (${t.hp} HP left)` });
     return;
   }
   const n = e.onDestroy && createTile(ctx, e.onDestroy);
-  ctx.s.ahead![x] = n ?? null;
-  emit(ctx, { type: 'effect', source: name, text: n ? `${name} spread into the next tile above the board` : `${name} broke the next tile above the board` });
+  const col = aboveCol(ctx.s, p.x);
+  if (n) col[d] = n;
+  else col.splice(d, 1);
+  emit(ctx, { type: 'effect', source: name, text: n ? `${name} spread into ${where}` : `${name} broke ${where}` });
 }
 
 /** Turn claimed board cells into their new tiles, in reading order, and emit one 'created' event. */
@@ -729,7 +775,10 @@ export const winConditions = (c: Content, enemyId: string): WinCondition[] =>
 function checkVictory(ctx: Ctx): boolean {
   const { s } = ctx;
   if (s.outcome) return true;
-  if (!winConditions(ctx.c, s.enemyId).some((w) => w.type === 'clearBoard') || enemyCount(s.board) > 0) return false;
+  if (enemyCount(s.board) > 0) return false;
+  const wc = winConditions(ctx.c, s.enemyId);
+  // Clear Everything also needs nothing still to come (above the board or in the generator).
+  if (!wc.some((w) => w.type === 'clearBoard' || (w.type === 'clearAll' && enemyToCome(s, ctx.c) === 0))) return false;
   return win(ctx);
 }
 
@@ -766,8 +815,7 @@ function gravity(ctx: Ctx) {
     for (let y = b.height - 1, i = col.length - 1; y >= empty; y--, i--) b.cells[idx(b, x, y)] = col[i];
     // The lowest gap gets the next generated row for this column, the one above it the row after, …
     for (let y = empty - 1; y >= 0; y--) {
-      const early = ctx.s.ahead?.[x];
-      if (early) ctx.s.ahead![x] = null;
+      const early = ctx.s.above?.[x]?.shift();
       const t = early ?? generatedTile(ctx, ctx.s.genPos[x]++, x);
       b.cells[idx(b, x, y)] = t;
       if (t.kind !== 'enemy' && !early) fresh.push({ x, y });
@@ -1045,6 +1093,14 @@ function onActivate(ctx: Ctx) {
   const b = s.board;
   const claims = new Map<number, Effect & { type: 'create' }>();
   const rest: [Effect, Pos, string][] = [];
+  // Above the board (actsAboveBoard tiles only, top row first): they're above the board, so first in reading order.
+  // Creates aren't supported up there (none of these tiles has one).
+  revealActors(ctx);
+  for (let d = ABOVE - 1; d >= 0; d--) for (let x = 0; x < b.width; x++) {
+    const t = s.above?.[x]?.[d];
+    if (t?.kind !== 'enemy' || !c.enemyTiles[t.id]?.actsAboveBoard) continue;
+    for (const e of c.enemyTiles[t.id].triggers.onActivate ?? []) if (e.type !== 'create') rest.push([e, { x, y: -d - 1 }, `enemy:${t.id}`]);
+  }
   for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) {
     const t = tileAt(b, x, y);
     if (!t || isLocked(t, s.round)) continue;
@@ -1278,15 +1334,12 @@ export function previewPlacements(s: BattleState, targets: Pos[], orientation: '
  * drop into each column. Each cell is an enemy tile id, or null for a normal tile. Columns advance
  * independently, so pass the battle's genPos (or all = board height before the battle).
  */
-export function upcomingGrid(c: Content, enemyId: string, genPos: number[], depth = 8, ahead?: (string | null)[] | (Tile | null)[]): (string | null)[][] {
+export function upcomingGrid(c: Content, enemyId: string, genPos: number[], depth = 8, above?: (string | null)[][]): (string | null)[][] {
   const gen = c.enemies[enemyId].generator;
-  // A column with a tile generated early (BattleState.ahead) shows it first, then the generator from genPos.
-  const early = (x: number) => ahead?.[x] ?? null;
+  // A column's tiles generated early (ViewSnapshot.above) come first, then the generator from genPos.
   const cell = (x: number, d: number) => {
-    const e = early(x);
-    if (!e) return genCell(gen[genPos[x] + d], x);
-    if (d === 0) return typeof e === 'string' ? e : e.kind === 'enemy' ? e.id : null;
-    return genCell(gen[genPos[x] + d - 1], x);
+    const col = above?.[x] ?? [];
+    return d < col.length ? col[d] : genCell(gen[genPos[x] + d - col.length], x);
   };
   return Array.from({ length: depth }, (_, i) => genPos.map((_, x) => cell(x, depth - 1 - i)));
 }

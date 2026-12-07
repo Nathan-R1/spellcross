@@ -270,6 +270,7 @@ tile under it takes damage. All of them are damage (§1.2).
   | Win condition | Rule | Checked |
   |---|---|---|
   | **Clear the Board** (the default) | No enemy tiles remaining on the board | Whenever the board settles, even mid-cascade, and even if the generator still has enemy rows to come |
+  | **Clear Everything** | No enemy tiles on the board, and none still to come (in the generator or above the board) | Whenever the board settles. For fights that start with an empty board (Success of Others) |
   | **Survive** (N turns) | At the end of N turns you win | At the end of turn N's enemy turn, so you must survive that enemy turn too |
 
   A fight lists its win conditions in `winConditions` (default: Clear the Board only). A fight with only

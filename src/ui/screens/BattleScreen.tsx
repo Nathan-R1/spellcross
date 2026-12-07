@@ -175,7 +175,7 @@ export function BattleScreen() {
             <div className="panel enemy-panel" role="button" aria-label={`${enemy.name}: hold for details`} {...enemyPress}>
               <b>{enemy.name}</b>
               <WinConditions enemyId={battle.enemyId} />
-              <PatternGrid rows={upcomingGrid(content, battle.enemyId, view.genPos, 8, view.ahead)} cell={Math.max(6, Math.round(Math.min(tile / 4, 11 * s)))} label="Coming next" />
+              <PatternGrid rows={upcomingGrid(content, battle.enemyId, view.genPos, 8, view.above)} cell={Math.max(6, Math.round(Math.min(tile / 4, 11 * s)))} label="Coming next" />
               <div className="enemy-counts">On board <b>{view.enemyOnBoard}</b> · To come <b>{view.enemyToCome}</b></div>
               <div className="dim enemy-hint">(hold for info)</div>
             </div>
@@ -354,8 +354,9 @@ export function EnemyInfo({ enemyId, view, onClose }: { enemyId: string; view: V
       if (row >= view.genPos[x]) toCome.set(id, (toCome.get(id) ?? 0) + 1);
     }
   });
-  // Enemy tiles already generated above the board (Depression spread there) are still to come.
-  for (const id of view.ahead ?? []) if (id) toCome.set(id, (toCome.get(id) ?? 0) + 1);
+  // Enemy tiles generated early above the board (Depression and its spread) are still to come; the generator counts
+  // above only cover rows not yet generated.
+  for (const id of (view.above ?? []).flat()) if (id) toCome.set(id, (toCome.get(id) ?? 0) + 1);
   const onBoard = (id: string) => view.board.cells.filter((t) => t?.kind === 'enemy' && t.id === id).length;
   return (
     <Modal onClose={onClose}>
@@ -365,7 +366,7 @@ export function EnemyInfo({ enemyId, view, onClose }: { enemyId: string; view: V
           <h2>{def.name} <span className="dim" style={{ fontSize: 14 }}>{def.tier}</span></h2>
           <WinConditions enemyId={enemyId} />
           <div className="dim pattern-cap">Coming next (the bottom row drops in first)</div>
-          <PatternGrid rows={upcomingGrid(content, enemyId, view.genPos, 8, view.ahead)} cell={18} label="Coming next" />
+          <PatternGrid rows={upcomingGrid(content, enemyId, view.genPos, 8, view.above)} cell={18} label="Coming next" />
           <div className="enemy-tile-counts">
             {[...total].map(([id, n]) => (
               <EnemyTileCount key={id} id={id} left={onBoard(id) + (toCome.get(id) ?? 0)} total={n} />

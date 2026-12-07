@@ -161,7 +161,14 @@ export interface StatusDef {
 }
 
 /** An enemy tile type (enemies.md §1). */
-export type EnemyTileDef = TileDef;
+export interface EnemyTileDef extends TileDef {
+  /**
+   * Its On activate also runs in the 8 rows above the board (Depression): once the generator brings it within those
+   * rows it is generated, and it acts there like on the board, reaching neighbours above, beside and below it
+   * (from the lowest row above, that's the board's top row).
+   */
+  actsAboveBoard?: boolean;
+}
 
 /**
  * One generated row (enemies.md §2): normal (from the tile pool), a full row of one enemy tile, or a row given cell
@@ -174,7 +181,8 @@ export type GeneratedRow = 'normal' | { tile: string } | { cells: (string | null
  *   clearBoard: no enemy tiles remain on the board.
  *   survive: you are still standing at the end of turn `turns` (after that turn's enemy turn).
  */
-export type WinCondition = { type: 'clearBoard' } | { type: 'survive'; turns: number };
+/** clearAll: like clearBoard, but nothing may be still to come either (for fights that start with an empty board). */
+export type WinCondition = { type: 'clearBoard' } | { type: 'clearAll' } | { type: 'survive'; turns: number };
 
 export interface EnemyDef {
   id: EnemyId;
@@ -321,9 +329,12 @@ export interface BattleState {
   /** Fight totals for the result screen. Missing in saves from before it existed. */
   stats?: BattleStats;
   /**
-   * Each column's next tile when it has been generated early: a top-row Depression attacked the tile above the
-   * board. The column's next refill uses it before generating more. Missing (or null) when not generated yet.
+   * Tiles generated early in the rows above the board, per column, nearest first: `above[x][0]` is the next tile to
+   * drop into column x. Rows are generated (in order, from the nearest up) when something reaches them: an attack
+   * from a neighbour, or an actsAboveBoard tile coming within the rows above the board. Refills use these first.
    */
+  above?: Tile[][];
+  /** Old saves (before `above`): at most one early tile per column. Read once, then moved into `above`. */
   ahead?: (Tile | null)[];
 }
 
@@ -365,8 +376,8 @@ export interface ViewSnapshot {
   enemyToCome: number;
   /** Each column's next generated-row index (for the pattern picture). */
   genPos: number[];
-  /** Enemy tile ids already generated above the board (BattleState.ahead), per column; null where none. */
-  ahead: (string | null)[];
+  /** Tiles already generated above the board (BattleState.above), per column, nearest first: enemy tile ids, null for others. */
+  above: (string | null)[][];
 }
 
 export type BattleEvent =
