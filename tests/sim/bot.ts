@@ -16,6 +16,8 @@
 // - Strengthen (Anoint): your tool tiles likely to clear soon, and Community in a line (+1 Block per point).
 // - Community (Fellowship): only worth it when hits are coming on two or more turns; a swap that breaks a Community
 //   line you needed this turn loses that Block.
+// - Rush fights (RUSH_FIGHTS: the Depression fights, where the enemy scales faster than stalling can hold): clearing
+//   tiles under columns with enemy tiles waiting above comes first, then killing them; stalling scores nothing.
 // The same scores aim the placements, so the bot plays where it scored.
 import { content, type Content } from '../../src/content';
 import { endTurn, enemyTileSpeed, winConditions, findSets, inLineCells, isLocked, pendingGroupSize, placeGroup, placementCells, playerMove, tileAt, turnEndFiring } from '../../src/engine/combat';
@@ -32,6 +34,27 @@ const BLOCK_W = 4;
 const JUNK_W = 1.5;
 /** How many coming enemy turns Fellowship looks ahead. */
 const LOOKAHEAD = 4;
+/** Rush fights: 1 tile cleared in a column with enemy tiles waiting above it, per such enemy tile (up to RUSH_CAP). */
+const PULL_W = 4;
+const RUSH_CAP = 3;
+
+/**
+ * Rush fights: the enemy scales faster than the bot can stall (Depression multiplies, above the board too), so the
+ * bot's first priority is to get enemy tiles onto the board and kill them. It clears tiles under the columns enemy
+ * tiles wait above, and drops stalling: no Locks just to delay, no Fellowship for the long game, no pushing enemy
+ * tiles back up, and no avoiding clearing under them.
+ */
+export const RUSH_FIGHTS: Record<string, boolean> = { all_quiet: true, success_of_others: true };
+const isRush = (s: BattleState) => !!RUSH_FIGHTS[s.enemyId];
+
+/** Whether you win by killing enemy tiles (Clear the Board or Clear Everything), rather than only by surviving. */
+const killToWin = (c: Content, enemyId: string) => winConditions(c, enemyId).some((w) => w.type === 'clearBoard' || w.type === 'clearAll');
+
+/** Per column: enemy tiles that act above the board (Depression) waiting in the rows above it, capped at RUSH_CAP. */
+function pullByColumn(s: BattleState, c: Content): number[] {
+  return Array.from({ length: W }, (_, x) =>
+    Math.min(RUSH_CAP, (s.above?.[x] ?? []).filter((t) => t.kind === 'enemy' && c.enemyTiles[t.id]?.actsAboveBoard).length));
+}
 
 /**
  * How much Block on each coming enemy turn after this one is worth to Fellowship, [the next, …]: 0.7 per turn
@@ -40,7 +63,7 @@ const LOOKAHEAD = 4;
 function laterWeights(s: BattleState, c: Content): number[] {
   const wins = winConditions(c, s.enemyId);
   const survive = wins.filter((w) => w.type === 'survive').map((w) => w.turns);
-  const left = !wins.some((w) => w.type === 'clearBoard') && survive.length ? Math.min(...survive) - s.round : Infinity;
+  const left = !killToWin(c, s.enemyId) && survive.length ? Math.min(...survive) - s.round : Infinity;
   return Array.from({ length: LOOKAHEAD - 1 }, (_, k) => (k >= left ? 0 : Number.isFinite(left) ? 1 : 0.7 ** (k + 1)));
 }
 
@@ -140,6 +163,10 @@ interface Outlook {
   momentumPoint: number;
   /** Value of 1 HP of damage to an enemy tile in itself: DMG_W, or 0 when only Survive wins (stalling). */
   dmgW: number;
+  /** Rush fight (RUSH_FIGHTS): get enemy tiles onto the board and kill them, don't stall. */
+  rush: boolean;
+  /** Rush fights: value of clearing 1 tile in each column (PULL_W per enemy tile waiting above it). */
+  pull: number[];
 }
 
 function outlook(s: BattleState, c: Content): Outlook {
@@ -153,11 +180,13 @@ function outlook(s: BattleState, c: Content): Outlook {
   const incoming = [...threat.values()].reduce((a, b) => a + b, 0);
   const cover = s.player.block + communityBlock(s, s.board, c);
   const share = momentumShare(s, c);
-  const dmgW = winConditions(c, s.enemyId).some((w) => w.type === 'clearBoard') ? DMG_W : 0;
+  const dmgW = killToWin(c, s.enemyId) ? DMG_W : 0;
+  const rush = isRush(s);
+  const pull = rush ? pullByColumn(s, c).map((n) => PULL_W * n) : Array<number>(W).fill(0);
   // Momentum: a damage set's DMG_W per point of bonus, scaled by how often the bonus matters. Worthless (a small cost
   // for spending the tiles) when every hit already kills, or when damage is worthless in itself (stalling).
   const momentumPoint = share > 0 && dmgW > 0 ? (dmgW / c.config.momentumPerBonus) * share : -0.5;
-  return { c, threat, soon, incoming, cover, need: Math.max(0, incoming - cover), momentumPoint, dmgW };
+  return { c, threat, soon, incoming, cover, need: Math.max(0, incoming - cover), momentumPoint, dmgW, rush, pull };
 }
 
 /** Value of gaining `n` Block when `need` of the coming hit isn't covered yet. */
@@ -207,13 +236,17 @@ function aim(o: Outlook, s: BattleState, pl: Placement, n: number): { targets: P
         v += dangerValue(o, t);
         // Stalling: a kill that isn't stopping a hit only drops the enemy tiles above it closer.
         if (o.dmgW === 0 && !o.threat.has(t.uid) && enemyAbove(b, x, y)) v -= 1;
+        v += o.pull[x]; // Rush: a kill also pulls the column down
       }
-      else if (pl.apply === 'locked' && !locked.has(t.uid)) v += dangerValue(o, t) + 0.25 * BLOCK_W * (o.soon.get(t.uid) ?? 0);
+      // Locks: stop a hit; outside rush fights, also delay one coming the turn after.
+      else if (pl.apply === 'locked' && !locked.has(t.uid)) v += dangerValue(o, t) + (o.rush ? 0 : 0.25 * BLOCK_W * (o.soon.get(t.uid) ?? 0));
       return v;
     }
-    // Junk-only hits (Worship): each junk tile broken, unless it drops an enemy tile closer.
-    if (t.kind === 'junk' && pl.target.filter && dmg >= hp(t)) return enemyAbove(b, x, y) ? -JUNK_W : JUNK_W;
-    return 0;
+    // Rush: breaking any other tile pulls its column down, towards the enemy tiles waiting above.
+    const pullV = dmg >= hp(t) ? o.pull[x] : 0;
+    // Junk-only hits (Worship): each junk tile broken, unless it drops an enemy tile closer (rush fights want that).
+    if (t.kind === 'junk' && pl.target.filter && dmg >= hp(t)) return (enemyAbove(b, x, y) && !o.rush ? -JUNK_W : JUNK_W) + pullV;
+    return pullV;
   };
   const hitTile = (t: Tile, hits = 1) => {
     hpLeft.set(t.uid, hp(t) - pl.damage * hits);
@@ -386,12 +419,15 @@ export function botMove(s: BattleState, rnd: () => number, c: Content = content,
     const community = sets.length ? communityBlock(s, settled(t.board, cleared, replace), c) : communityNow;
     const needAfter = Math.max(0, o.incoming - (o.cover - communityNow + community));
     v += BLOCK_W * (o.need - needAfter) + blockValue(o, block, needAfter);
-    // Community's later turns: worth Block each turn hits come, less the further off; clutter otherwise.
+    // Rush: every tile a set clears pulls its column down, towards the enemy tiles waiting above.
+    if (o.rush) for (const i of cleared) if (!replace.has(i)) v += o.pull[i % W];
+    // Community's later turns: worth Block each turn hits come, less the further off; clutter otherwise (and in
+    // rush fights, where stalling loses).
     if (newCommunity) {
-      v += longHaul ? byTurn.slice(1).reduce((sum, d, k) => sum + BLOCK_W * Math.min(newCommunity, d) * later[k], 0) : -0.5 * newCommunity;
+      v += longHaul && !o.rush ? byTurn.slice(1).reduce((sum, d, k) => sum + BLOCK_W * Math.min(newCommunity, d) * later[k], 0) : -0.5 * newCommunity;
     }
-    // Pushing an enemy tile up (it was below its partner) buys time.
-    if (dy === 1 && b.kind === 'enemy' && a.kind !== 'enemy') v += (y + 2) / 3;
+    // Pushing an enemy tile up (it was below its partner) buys time; rush fights don't want time.
+    if (!o.rush && dy === 1 && b.kind === 'enemy' && a.kind !== 'enemy') v += (y + 2) / 3;
     v += rnd() * 0.01;
     if (v > bestV) { bestV = v; best = [{ x, y }, { x: x + dx, y: y + dy }]; }
   }
