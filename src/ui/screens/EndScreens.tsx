@@ -2,11 +2,13 @@ import { content } from '../../content';
 import { useStore } from '../../state/store';
 import { Asset, FruitIcon } from '../components/common';
 import { EnemyPatternPreview } from '../components/EnemyPattern';
+import { FightStats } from '../components/FightStats';
 import { useUiScale } from '../scale';
 
 export function ResultScreen() {
   const run = useStore((s) => s.run)!;
   const continueResult = useStore((s) => s.continueResult);
+  const s = useUiScale();
   const r = run.result!;
   return (
     <div className="screen">
@@ -17,6 +19,7 @@ export function ResultScreen() {
           {r.fruit && <div className="reward"><FruitIcon fruit={r.fruit} /> {content.fruits[r.fruit].name} fruit</div>}
           <div className="dim">Courage {run.player.hp}/{run.player.maxHp}</div>
         </div>
+        {run.lastFight && <FightStats fight={run.lastFight} iconSize={Math.round(24 * s)} />}
         <button className="btn primary big" onClick={continueResult}>{r.boss ? 'Finish the journey' : 'Continue'}</button>
       </div>
     </div>
@@ -27,11 +30,13 @@ export function EndScreen() {
   const run = useStore((s) => s.run)!;
   const toTitle = useStore((s) => s.toTitle);
   const won = run.screen === 'victory';
+  const s = useUiScale();
   return (
     <div className="screen">
       <div className="centered">
         <h1 className="title">{won ? 'Journey complete' : 'Your journey ends'}</h1>
         <div className="dim">{run.endMessage}</div>
+        {!won && run.lastFight && <FightStats fight={run.lastFight} iconSize={Math.round(24 * s)} />}
         <button className="btn primary big" onClick={toTitle}>Return to title</button>
       </div>
     </div>
@@ -43,6 +48,7 @@ export function QuickResultScreen() {
   const quick = useStore((s) => s.quick)!;
   const toTitle = useStore((s) => s.toTitle);
   const r = quick.result!;
+  const s = useUiScale();
   return (
     <div className="screen">
       <div className="centered">
@@ -55,6 +61,7 @@ export function QuickResultScreen() {
             <div className="dim" style={{ fontSize: 12 }}>(quick fight: rewards aren't kept)</div>
           </div>
         )}
+        {r.fight && <FightStats fight={r.fight} iconSize={Math.round(24 * s)} />}
         <button className="btn primary big" onClick={toTitle}>Main menu</button>
       </div>
     </div>

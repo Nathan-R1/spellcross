@@ -269,6 +269,15 @@ h3 { font-size: calc(19px * var(--s)); }
 /* ---------------------------------------------------------------- end screens */
 .centered { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 16px; }
 .centered h1 { font-size: calc(40px * var(--s)); margin: 0; }
+.centered { overflow-y: auto; min-height: 0; }
+
+/* Fight summary on the result screens: totals, each with its sources as tile icons × count. */
+.fight-stats { display: flex; flex-direction: column; gap: calc(4px * var(--s)); padding: calc(10px * var(--s)) calc(16px * var(--s)); width: min(100%, calc(360px * var(--s))); text-align: left; font-size: calc(15px * var(--s)); }
+.fight-stat { display: flex; justify-content: space-between; gap: 12px; }
+.fight-stat b { color: var(--gold); }
+.fight-stat-sources { display: flex; flex-wrap: wrap; gap: calc(4px * var(--s)) calc(12px * var(--s)); padding-left: calc(10px * var(--s)); margin-bottom: calc(4px * var(--s)); font-size: calc(13px * var(--s)); }
+.fight-stat-source { display: inline-flex; align-items: center; gap: 4px; }
+.fight-stat-name { font-style: italic; }
 .debug { position: absolute; left: calc(4px + var(--safe-l)); bottom: calc(4px + var(--safe-b)); z-index: 50; }
 .debug .panel { padding: 8px; display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow: auto; font-size: 12px; }
 .debug .btn { min-height: 26px; font-size: 12px; padding: 2px 6px; }

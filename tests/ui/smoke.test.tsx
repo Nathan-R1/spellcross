@@ -115,6 +115,21 @@ describe('UI smoke', () => {
     expect(localStorage.getItem(SAVE_KEY)).toBeNull();
   });
 
+  it('the quick fight result shows the fight summary', async () => {
+    const fight = { enemyId: 'harder_choices', outcome: 'victory' as const, turns: 6, damageTaken: 3, blocked: 4,
+      hitBy: { 'enemy:worry': 3 }, kills: { 'tool:prayer': 20, 'ability:Abstain': 1 }, sets: { 'tool:prayer': 5, 'junk:time': 2 } };
+    act(() => useStore.setState({ quick: { screen: 'result', player: useStore.getState().quick?.player ?? ({} as never), enemyId: 'harder_choices', battle: null, seed: 1,
+      result: { outcome: 'victory', gold: 10, fruit: null, fight } } }));
+    render(<App />);
+    const panel = screen.getByLabelText('Fight summary');
+    const rows = [...panel.querySelectorAll('.fight-stat')].map((e) => e.textContent);
+    expect(rows).toEqual(['Turns taken6', 'Damage taken3', 'Damage blocked4', 'Enemy tiles destroyed21', 'Sets formed7']);
+    expect(panel.querySelector('[aria-label="Worry: hold for details"]')).toBeTruthy();
+    expect(panel.querySelector('[aria-label="Prayer: hold for details"]')).toBeTruthy();
+    expect(panel.querySelector('[aria-label="Time: hold for details"]')).toBeTruthy();
+    expect(panel.textContent).toContain('Abstain');
+  });
+
   it('a Prayer set asks where to deal damage: tap a tile, then Continue', async () => {
     toPrep();
     act(() => useStore.getState().startBattle(['t1', 't2', 't3']));

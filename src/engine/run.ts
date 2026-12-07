@@ -5,9 +5,9 @@ import type { Content } from '../content';
 import { abilitySummary } from '../content/describe';
 import { events as eventNodes, RANDOM_EVENTS, STOP_EVENTS, TAVERN_TEXT, type Effect, type EventOption, type Next } from '../content/events';
 import { FRUIT_IDS } from '../content/fruits';
-import { createBattle, type BattleSetup } from './combat';
+import { createBattle, fightSummary, type BattleSetup } from './combat';
 import { createRng, forkSeed, withRng, type RngState } from './rng';
-import type { BattleState, FruitId, Player, Tier, TimedEvent, ToolInstance } from './types';
+import type { BattleState, FightSummary, FruitId, Player, Tier, TimedEvent, ToolInstance } from './types';
 import { generateMap, generateTerrain, neighbours, roadBetween, type WorldMap } from './world';
 
 export type Screen = 'map' | 'event' | 'prep' | 'battle' | 'result' | 'victory' | 'defeat';
@@ -51,6 +51,8 @@ export interface RunState {
   result: null | { outcome: 'victory' | 'defeat'; gold: number; fruit: FruitId | null; boss: boolean };
   /** Tool uids from the last battle's loadout, preselected at the next battle prep. */
   lastLoadout?: string[];
+  /** The last fight's totals, for the result and defeat screens. */
+  lastFight?: FightSummary;
   /** Message shown at defeat ("Your journey ends"), or run victory. */
   endMessage?: string;
 }
@@ -396,6 +398,7 @@ export function finishBattle(prev: RunState, c: Content): RunState {
   // Courage and ability uses carry over; statuses always clear after a battle.
   run.player.hp = battle.player.hp;
   run.player.abilities = battle.player.abilities;
+  run.lastFight = fightSummary(battle);
   run.battle = null;
   if (battle.outcome === 'defeat') return touch(defeat(run));
   const { gold, fruit } = runRng(run, (r) => rollRewards(r, battle.enemyId, c));
@@ -411,6 +414,7 @@ export function continueAfterResult(prev: RunState): RunState {
   const run = clone(prev);
   const boss = run.result?.boss;
   run.result = null;
+  run.lastFight = undefined;
   run.prep = null;
   if (boss) {
     run.screen = 'victory';

@@ -1,7 +1,7 @@
 // The combat rules (docs/combat.md, docs/tools.md, docs/enemies.md) on hand-drawn boards.
 
 import { content } from '../../src/content';
-import { createBattle, endTurn, incomingHits, isLocked, enemyTileSpeed, enemyToCome, findSets, pendingGroupSize, place, placeGroup, placementCells, playerMove, previewPlacements, startingGrid, turnEndFiring, upcomingGrid, useAbility, winConditions } from '../../src/engine/combat';
+import { createBattle, endTurn, fightSummary, incomingHits, isLocked, enemyTileSpeed, enemyToCome, findSets, pendingGroupSize, place, placeGroup, placementCells, playerMove, previewPlacements, startingGrid, turnEndFiring, upcomingGrid, useAbility, winConditions } from '../../src/engine/combat';
 import { createPlayer } from '../../src/engine/run';
 import { at, F1, F2, makeBattle } from '../helpers';
 import type { BattleState } from '../../src/engine/types';
@@ -824,5 +824,37 @@ describe('win conditions', () => {
     const s = makeBattle({ rows: base({ 0: F1 }) }); // no enemy tiles
     expect(endTurn(s, surviveOnly).state.outcome).toBeNull();
     expect(endTurn(makeBattle({ rows: base({ 0: F1 }) }), tc).state.outcome).toBe('victory'); // Clear the Board does
+  });
+});
+
+describe('fight stats', () => {
+  it('counts sets by tool and the enemy tiles each set destroyed', () => {
+    const s = makeBattle({ rows: base({ 1: 'XXOmsmsm', 7: 'PPsPsmsm' }) });
+    let r = playerMove(s, { x: 2, y: 7 }, { x: 3, y: 7 }, c);
+    r = place(r.state, { x: 0, y: 2 }, c);
+    // Two Worries destroyed by Prayer; the Stone it also broke isn't an enemy tile.
+    expect(r.state.stats).toMatchObject({ sets: { 'tool:prayer': 1 }, kills: { 'tool:prayer': 2 } });
+  });
+
+  it('counts damage taken by the enemy tile that hit you, and what Block absorbed', () => {
+    // Two Worries on the bottom row hit for 1 each; 1 Block absorbs the first.
+    const s = makeBattle({ rows: base({ 7: 'XXsmsmsm' }), state: (x) => (x.player.block = 1) });
+    const r = endTurn(s, c);
+    expect(r.state.stats).toMatchObject({ damageTaken: 1, blocked: 1, hitBy: { 'enemy:worry': 1 } });
+    expect(fightSummary(r.state)).toMatchObject({ turns: 2, enemyId: s.enemyId, damageTaken: 1 });
+  });
+
+  it("an ability's kills count under its name", () => {
+    const s = makeBattle({ rows: base({}), state: (x) => (x.player.abilities = [{ id: 'abstain', uses: 3 }]) });
+    let r = useAbility(s, 0, c);
+    r = place(r.state, { x: 0, y: 0 }, c);
+    expect(r.state.stats?.kills).toEqual({ 'ability:Abstain': 1 });
+  });
+
+  it('a save from before stats existed still finishes with a summary', () => {
+    const s = makeBattle({ rows: base({ 7: 'XXsmsmsm' }) });
+    delete s.stats;
+    expect(fightSummary(s)).toMatchObject({ damageTaken: 0, kills: {}, sets: {} });
+    expect(endTurn(s, c).state.stats?.damageTaken).toBe(2);
   });
 });

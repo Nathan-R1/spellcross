@@ -3,11 +3,11 @@
 
 import { create } from 'zustand';
 import { content } from '../content';
-import { createBattle, endTurn, placeGroup, playerMove, snapshot, useAbility } from '../engine/combat';
+import { createBattle, endTurn, fightSummary, placeGroup, playerMove, snapshot, useAbility } from '../engine/combat';
 import { createRng, forkSeed } from '../engine/rng';
 import * as run from '../engine/run';
 import type { RunState } from '../engine/run';
-import type { BattleResult, BattleState, FruitId, Player, Pos, TimedEvent, ViewSnapshot } from '../engine/types';
+import type { BattleResult, BattleState, FightSummary, FruitId, Player, Pos, TimedEvent, ViewSnapshot } from '../engine/types';
 import { clearSave, loadSave, writeSave } from './persistence';
 
 export interface Toast {
@@ -32,7 +32,7 @@ export interface QuickFight {
   battle: BattleState | null;
   lastLoadout?: string[];
   seed: number;
-  result: null | { outcome: 'victory' | 'defeat'; gold: number; fruit: FruitId | null };
+  result: null | { outcome: 'victory' | 'defeat'; gold: number; fruit: FruitId | null; fight?: FightSummary };
 }
 
 interface Store {
@@ -221,7 +221,7 @@ export const useStore = create<Store>((set, get) => {
           const outcome = q.battle.outcome;
           const rewards = outcome === 'victory' ? createRng(q.seed) : null;
           const r = rewards ? run.rollRewards(rewards, q.battle.enemyId, content) : { gold: 0, fruit: null };
-          set({ quick: { ...q, screen: 'result', battle: null, result: { outcome, ...r } }, playback: emptyPlayback });
+          set({ quick: { ...q, screen: 'result', battle: null, result: { outcome, ...r, fight: fightSummary(q.battle) } }, playback: emptyPlayback });
           return;
         }
         const r = st.run;

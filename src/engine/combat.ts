@@ -13,6 +13,7 @@ import { FRUIT_IDS } from '../content/fruits';
 import { blessings as BLESSINGS, junk as JUNK } from '../content/tools';
 import { createRng, type Rng } from './rng';
 import type {
+  BattleStats, FightSummary,
   Amount, BattleEvent, Gainable, Targets, BattleResult, BattleState, BattleTool, Board, Effect, FruitId, Placement, PlacementTarget, Player, Pos, Tile, TileDef, TileRef, TileStatus, TimedEvent,
   ToolInstance, ViewSnapshot, WinCondition,
 } from './types';
@@ -32,7 +33,20 @@ interface Ctx {
   events: TimedEvent[];
   /** Set by incomingHits: the uids of enemy tiles whose At bottom hits you. */
   hits?: Set<number>;
+  /** Who is acting right now, as a BattleStats key (a placement's source, an enemy tile), for the fight totals. */
+  by?: string;
 }
+
+export const emptyStats = (): BattleStats => ({ damageTaken: 0, blocked: 0, hitBy: {}, kills: {}, sets: {} });
+const bump = (rec: Record<string, number>, key: string, n = 1) => { if (n > 0) rec[key] = (rec[key] ?? 0) + n; };
+/** The battle's stats, created on first use (saves from before stats existed have none). */
+const statsOf = (s: BattleState): BattleStats => (s.stats ??= emptyStats());
+/** A finished (or current) battle's totals for the result screen. */
+export const fightSummary = (s: BattleState): FightSummary =>
+  ({ ...structuredClone(s.stats ?? emptyStats()), enemyId: s.enemyId, outcome: s.outcome ?? 'defeat', turns: s.round });
+
+/** A BattleStats key for a placement: its tile, or its name (abilities). */
+const placementKey = (pl: Placement) => (pl.sourceTile ? `${pl.sourceTile.kind}:${pl.sourceTile.id}` : `ability:${pl.source}`);
 
 // ---------------------------------------------------------------- helpers
 
@@ -197,6 +211,7 @@ export function createBattle(setup: BattleSetup, c: Content): BattleResult {
     outcome: null,
     nextUid: 1,
     rng: setup.seed,
+    stats: emptyStats(),
   };
   const ctx: Ctx = { s, c, rng: createRng(setup.seed), events: [] };
   // Initial fill: generated row 0 is the bottom row. Normal cells avoid ready-made matches.
@@ -391,6 +406,9 @@ function resolveSets(ctx: Ctx, sets: FoundSet[]) {
 function applySet(ctx: Ctx, st: FoundSet, key: string) {
   const { s, c } = ctx;
   const p = s.player;
+  // Tools count by tool (not instance), junk by type.
+  if (key.startsWith('tool:')) bump(statsOf(s).sets, `tool:${s.tools[key.slice(5)].toolId}`);
+  else if (key.startsWith('junk:')) bump(statsOf(s).sets, key);
   const shape = normalise(grow([...st.cells, ...st.support], st.strengthened, { x: s.board.width, y: s.board.height }));
   const size = st.cells.length + st.bonus;
   if (key.startsWith('junk:')) {
@@ -646,6 +664,7 @@ function damageAt(ctx: Ctx, positions: Pos[], amount: number): Pos[] {
     hit.push(t.uid);
     t.hp -= amount;
     if (t.hp <= 0) {
+      if (t.kind === 'enemy' && ctx.by && !ctx.by.startsWith('enemy:')) bump(statsOf(ctx.s).kills, ctx.by);
       deleted.push(t.uid);
       b.cells[idx(b, p.x, p.y)] = null;
       out.push(p);
@@ -828,10 +847,12 @@ function shining(ctx: Ctx) {
   }
   if (dmg.size === 0) return;
   emit(ctx, { type: 'shining', uids: sources });
+  ctx.by = 'other:Shining';
   for (const [uid, amount] of dmg) {
     const p = posOf(b, uid);
     if (p) damageAt(ctx, [p], amount);
   }
+  ctx.by = undefined;
   checkVictory(ctx);
 }
 
@@ -922,6 +943,7 @@ function activateEnemies(ctx: Ctx) {
     if (!p) continue;
     const t = tileAt(b, p.x, p.y)!;
     if (isLocked(t, s.round)) continue; // Locked: no steps, no At bottom
+    ctx.by = `enemy:${t.id}`;
     const def = c.enemyTiles[t.id];
     const speed = enemyTileSpeed(c, s.enemyId, t.id);
     const step = def.triggers.eachStep ?? [];
@@ -958,6 +980,7 @@ function activateEnemies(ctx: Ctx) {
       if (s.outcome) return;
     }
   }
+  ctx.by = undefined;
   onActivate(ctx);
 }
 
@@ -972,7 +995,7 @@ function onActivate(ctx: Ctx) {
   const { s, c } = ctx;
   const b = s.board;
   const claims = new Map<number, Effect & { type: 'create' }>();
-  const rest: [Effect, Pos][] = [];
+  const rest: [Effect, Pos, string][] = [];
   for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) {
     const t = tileAt(b, x, y);
     if (!t || isLocked(t, s.round)) continue;
@@ -980,15 +1003,17 @@ function onActivate(ctx: Ctx) {
       : t.kind === 'tool' ? c.tools[s.tools[t.id]?.toolId]?.triggers.onActivate : undefined;
     for (const e of effects ?? []) {
       if (e.type !== 'create') {
-        rest.push([e, { x, y }]);
+        rest.push([e, { x, y }, `${t.kind}:${t.kind === 'tool' ? s.tools[t.id]?.toolId : t.id}`]);
         continue;
       }
       for (const i of gameTargets(ctx, e.targets, { x, y }, new Set(claims.keys()))) claims.set(i, e);
     }
   }
   applyCreates(ctx, claims);
-  for (const [e, at] of rest) {
+  for (const [e, at, by] of rest) {
+    ctx.by = by;
     applyNow(ctx, e, at);
+    ctx.by = undefined;
     if (s.outcome) return;
   }
 }
@@ -998,6 +1023,10 @@ function hitPlayer(ctx: Ctx, amount: number) {
   const blocked = Math.min(p.block, amount);
   p.block -= blocked;
   p.hp = Math.max(0, p.hp - (amount - blocked));
+  const st = statsOf(ctx.s);
+  st.damageTaken += amount - blocked;
+  st.blocked += blocked;
+  bump(st.hitBy, ctx.by ?? 'other:Unknown', amount - blocked);
   emit(ctx, { type: 'playerHit', amount: amount - blocked, blocked });
   if (p.hp <= 0) {
     ctx.s.outcome = 'defeat';
@@ -1118,7 +1147,9 @@ function applyPlacement(ctx: Ctx, pl: Placement, at: Pos, orientation: 'h' | 'v'
   const cells = placementCells(s, pl, at, orientation, true);
   if (!cells) return; // a later hit aimed at a tile an earlier one already deleted
   if (pl.target.type === 'anywhere' && !tileAt(s.board, at.x, at.y)) return;
+  ctx.by = placementKey(pl);
   const gone = damageAt(ctx, cells.filter((p) => hitsTile(pl, tileAt(s.board, p.x, p.y))), pl.damage);
+  ctx.by = undefined;
   if (pl.apply) {
     // Locked: through the coming enemy turn (this round's, or next round's once this round's is over).
     const until = s.stage === 'newTurn' ? s.round + 1 : s.round;

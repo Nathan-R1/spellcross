@@ -318,6 +318,33 @@ export interface BattleState {
   outcome: null | 'victory' | 'defeat';
   nextUid: number;
   rng: RngState;
+  /** Fight totals for the result screen. Missing in saves from before it existed. */
+  stats?: BattleStats;
+}
+
+/** A finished fight's totals, for the result screen. */
+export interface FightSummary extends BattleStats {
+  enemyId: EnemyId;
+  outcome: 'victory' | 'defeat';
+  /** The turn the fight ended on. */
+  turns: number;
+}
+
+/**
+ * Fight totals. Sources are keyed `kind:id`: `tool:prayer`, `junk:time`, `enemy:worry`, or `ability:<name>` /
+ * `other:<name>` for things without a tile (abilities, Shining).
+ */
+export interface BattleStats {
+  /** Courage lost (after Block). */
+  damageTaken: number;
+  /** Damage Block absorbed. */
+  blocked: number;
+  /** Courage lost, by the enemy tile that hit you. */
+  hitBy: Record<string, number>;
+  /** Enemy tiles destroyed, by what destroyed them. */
+  kills: Record<string, number>;
+  /** Sets formed, by tool or junk. */
+  sets: Record<string, number>;
 }
 
 // ---------------------------------------------------------------- battle events (UI playback)
