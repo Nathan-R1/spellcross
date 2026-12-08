@@ -160,7 +160,9 @@ describe('battles in the run', () => {
   });
 
   it('defeat ends the run', () => {
-    const p = prep();
+    // A plain fight: this road's modifiers (Windy clears Space at end of turn) could start a cascade instead.
+    const p0 = prep();
+    const p = { ...p0, prep: { ...p0.prep!, modifiers: undefined } };
     let { run: s } = run.startBattle(p, loadoutOf(p), junkOf(p), c);
     const battle = structuredClone(s.battle!);
     battle.player.hp = 1;
