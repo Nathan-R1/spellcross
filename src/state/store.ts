@@ -32,6 +32,8 @@ export interface QuickFight {
   battle: BattleState | null;
   lastLoadout?: string[];
   lastJunk?: string[];
+  /** Fight modifiers picked on the enemy picker (content.fightModifiers), active for the fight. */
+  modifiers?: string[];
   seed: number;
   result: null | { outcome: 'victory' | 'defeat'; gold: number; fruit: FruitId | null; fight?: FightSummary };
 }
@@ -57,6 +59,8 @@ interface Store {
 
   openQuickFight(): void;
   quickPick(enemyId: string): void;
+  /** Quick fight: turn a fight modifier on or off before picking the enemy. */
+  quickToggleModifier(id: string): void;
 
   travelTo(stopId: number): void;
   roadBattle(): void;
@@ -172,6 +176,14 @@ export const useStore = create<Store>((set, get) => {
       const q = get().quick;
       if (q) set({ quick: { ...q, enemyId, screen: 'prep' } });
     },
+    quickToggleModifier(id) {
+      const q = get().quick;
+      if (!q || !content.fightModifiers[id]) return;
+      const on = q.modifiers ?? [];
+      // Kept in content order, so the fight reads them the same way whatever order they were tapped in.
+      const next = on.includes(id) ? on.filter((m) => m !== id) : Object.keys(content.fightModifiers).filter((m) => m === id || on.includes(m));
+      set({ quick: { ...q, modifiers: next } });
+    },
 
     travelTo(stopId) { get().apply((r) => run.travelTo(r, stopId, content)); },
     roadBattle() { get().apply((r) => run.triggerRoadBattle(r, content)); },
@@ -187,8 +199,9 @@ export const useStore = create<Store>((set, get) => {
       if (q?.enemyId) {
         guard(() => {
           run.validateLoadout(q.player, loadout, content);
-          run.validateJunk(junk, run.junkOptions(content), content);
-          const setup = { player: q.player, enemyId: q.enemyId!, loadout, seed: forkSeed(q.seed, `quick:${q.enemyId}`), modifiers: [], junk };
+          const modifiers = q.modifiers ?? [];
+          run.validateJunk(junk, run.junkOptions(content, modifiers), content);
+          const setup = { player: q.player, enemyId: q.enemyId!, loadout, seed: forkSeed(q.seed, `quick:${q.enemyId}`), modifiers, junk };
           const { state } = createBattle(setup, content);
           set({ quick: { ...q, screen: 'battle', battle: state, lastLoadout: loadout, lastJunk: junk }, playback: { ...emptyPlayback, view: snapshot(state, content) }, selection: null });
         });

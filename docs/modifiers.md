@@ -20,6 +20,10 @@ Content: `src/content/modifiers.ts`. Types: `FightModifierDef` and `TileModifier
 | **Windy** | Space tiles are **Temporary** |
 | **Relentless** | Every enemy tile is **Unhealthy** |
 
+Where they come from: rolled onto roads and trails on the map (docs/spec.md § 3.1), or picked by hand in the main
+menu's **Fight** (quick fight): under the enemies, a **Modifiers** grid toggles any number of them on, and they're
+active for the enemy you then pick.
+
 A fight modifier can:
 
 - **`junk`**: replace the fight's junk options (§3);

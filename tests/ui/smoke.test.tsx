@@ -159,6 +159,32 @@ describe('UI smoke', () => {
     expect(localStorage.getItem(SAVE_KEY)).toBeNull();
   });
 
+  it('quick fight: pick any number of modifiers under the enemies; they are active for the fight', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByText('⚔ Fight'));
+    await waitFor(() => screen.getByText('Choose an enemy'));
+    const pick = (name: string) => screen.getAllByRole('button').find((b) => b.className.includes('modifier-pick') && b.textContent?.startsWith(name))!;
+    fireEvent.click(pick('Mountainous'));
+    fireEvent.click(pick('Relentless'));
+    fireEvent.click(pick('Windy'));
+    fireEvent.click(pick('Windy')); // tapping again turns it off
+    await waitFor(() => expect(pick('Mountainous').getAttribute('aria-pressed')).toBe('true'));
+    expect(pick('Windy').getAttribute('aria-pressed')).toBe('false');
+    expect(useStore.getState().quick?.modifiers).toEqual(['mountainous', 'relentless']);
+    fireEvent.click(screen.getByText('Harder Choices'));
+    await waitFor(() => screen.getByText('FIGHT!'));
+    // Prep: Mountainous junk, and the modifiers on the info panel.
+    expect(screen.getByLabelText('Stone: hold for details')).toBeTruthy();
+    expect(screen.queryByLabelText('Time: hold for details')).toBeNull();
+    expect(document.querySelector('.prep-enemy .fight-mods')?.textContent).toMatch(/Mountainous.*Relentless/);
+    fireEvent.click(screen.getByText('FIGHT!'));
+    await waitFor(() => screen.getByText(/^End Turn \d+$/));
+    const b = useStore.getState().quick!.battle!;
+    expect(b.modifiers).toEqual(['mountainous', 'relentless']);
+    expect(b.pool.filter((e) => e.kind !== 'tool').map((e) => e.id)).toEqual(['space', 'stone']);
+    expect(b.board.cells.filter((t) => t?.kind === 'enemy').every((t) => t!.mods?.includes('unhealthy'))).toBe(true);
+  });
+
   it('the quick fight result shows the fight summary', async () => {
     const fight = { enemyId: 'harder_choices', outcome: 'victory' as const, turns: 6, damageTaken: 3, blocked: 4,
       hitBy: { 'enemy:worry': 3 }, kills: { 'tool:prayer': 20, 'ability:Abstain': 1 }, sets: { 'tool:prayer': 5, 'junk:time': 2 } };

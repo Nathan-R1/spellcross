@@ -25,7 +25,7 @@ export function BattlePrepScreen() {
   const [loadout, setLoadout] = useState<string[]>(() => suggestedLoadout(player, quick?.lastLoadout ?? run?.lastLoadout, size));
   const [info, setInfo] = useState<ToolInstance | null>(null);
   const enemy = content.enemies[enemyId];
-  const modifiers = quick ? undefined : run?.prep?.modifiers;
+  const modifiers = quick ? quick.modifiers : run?.prep?.modifiers;
   const options = junkOptions(content, modifiers);
   const junkSize = junkCount(content, options);
   // With no more options than slots, all are taken and the choice is locked.

@@ -68,9 +68,10 @@ export function QuickResultScreen() {
   );
 }
 
-/** Quick fight: pick the enemy (combat § 9). */
+/** Quick fight: pick the enemy (combat § 9), and any fight modifiers to fight it with. */
 export function EnemyPickerScreen() {
-  const { quickPick, toTitle } = useStore.getState();
+  const { quickPick, quickToggleModifier, toTitle } = useStore.getState();
+  const active = useStore((st) => st.quick?.modifiers) ?? [];
   const s = useUiScale();
   return (
     <div className="screen">
@@ -82,6 +83,16 @@ export function EnemyPickerScreen() {
             <button key={e.id} className="btn enemy-pick" onClick={() => quickPick(e.id)}>
               <Asset path={e.portrait} alt={e.name} size={Math.round(72 * s)} color="#5a2a2a" />
               <span style={{ textAlign: 'left' }}><b className="enemy-pick-name">{e.name}</b><EnemyPatternPreview enemyId={e.id} cell={Math.round(7 * s)} /></span>
+            </button>
+          ))}
+        </div>
+        <div className="dim enemy-picker-title">Modifiers <span className="modifier-pick-hint">(any number; active for the fight you pick)</span></div>
+        <div className="modifier-picker-grid">
+          {Object.values(content.fightModifiers).map((m) => (
+            <button key={m.id} className={`btn modifier-pick ${active.includes(m.id) ? 'selected' : ''}`} aria-pressed={active.includes(m.id)}
+              onClick={() => quickToggleModifier(m.id)}>
+              <b className="fight-mod-name">{m.name}</b>
+              <span className="dim">{m.description}</span>
             </button>
           ))}
         </div>
