@@ -67,12 +67,12 @@ describe('Tolerance', () => {
 describe('Repetitive and modifier ratings', () => {
   it('Repetitive adds Tolerance to the junk options (after any replacement)', () => {
     expect(junkOptions(content, ['repetitive'])).toEqual(['time', 'space', 'tolerance']);
-    expect(junkOptions(content, ['mountainous', 'repetitive'])).toEqual(['space', 'stone', 'tolerance']);
+    expect(junkOptions(content, ['mountainous', 'repetitive'])).toEqual(['stone', 'space', 'tolerance']);
     expect(junkOptions(content, [])).toEqual(['time', 'space']);
   });
 
-  it('every fight modifier has a rating: Mountainous 0, Windy +1, Relentless -1, Repetitive +1', () => {
+  it('every fight modifier has a rating', () => {
     const r = Object.fromEntries(Object.values(content.fightModifiers).map((m) => [m.id, m.rating]));
-    expect(r).toEqual({ mountainous: 0, windy: 1, relentless: -1, repetitive: 1 });
+    expect(r).toEqual({ mountainous: 0, windy: 1, relentless: -1, rested: 2, hasty: -1, worldly: -2, exhausting: -1, repetitive: 1 });
   });
 });

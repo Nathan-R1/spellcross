@@ -2,7 +2,7 @@
 
 import { content } from '../../src/content';
 import { createBattle, endTurn, playerMove, tileModsFor, tileTriggers, turnEndFiring } from '../../src/engine/combat';
-import { createPlayer } from '../../src/engine/run';
+import { createPlayer, junkOptions } from '../../src/engine/run';
 import type { BattleState, Tile } from '../../src/engine/types';
 import { at, F1, F2, makeBattle, tc } from '../helpers';
 
@@ -32,9 +32,9 @@ describe('no modifiers', () => {
 });
 
 describe('Mountainous', () => {
-  it('the pool is Space and Stone; Stone from the pool has Stone HP and is a blessing', () => {
-    const s = battle({ modifiers: ['mountainous'], junk: content.fightModifiers.mountainous.junk });
-    expect(s.pool.filter((e) => e.kind !== 'tool')).toEqual([{ kind: 'junk', id: 'space', weight: 0.15 }, { kind: 'blessing', id: 'stone', weight: 0.15 }]);
+  it('Stone replaces Time: the pool is Stone and Space; Stone from the pool has Stone HP and is a blessing', () => {
+    const s = battle({ modifiers: ['mountainous'], junk: junkOptions(content, ['mountainous']) });
+    expect(s.pool.filter((e) => e.kind !== 'tool')).toEqual([{ kind: 'blessing', id: 'stone', weight: 0.15 }, { kind: 'junk', id: 'space', weight: 0.15 }]);
     const stones = tiles(s).filter((t) => t.id === 'stone');
     expect(stones.length).toBeGreaterThan(0);
     for (const t of stones) expect(t).toMatchObject({ kind: 'blessing', hp: content.blessings.stone.hp, maxHp: content.blessings.stone.hp });

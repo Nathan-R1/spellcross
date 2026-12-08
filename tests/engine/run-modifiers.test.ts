@@ -28,9 +28,20 @@ describe('junkOptions', () => {
     expect(run.junkOptions(c, [])).toEqual(['time', 'space']);
     expect(run.junkOptions(c, ['windy', 'relentless'])).toEqual(['time', 'space']);
   });
-  it('Mountainous: Space and Stone', () => {
-    expect(run.junkOptions(c, ['mountainous'])).toEqual(['space', 'stone']);
-    expect(run.junkOptions(c, ['windy', 'mountainous'])).toEqual(['space', 'stone']);
+  it('Mountainous: Stone replaces Time', () => {
+    expect(run.junkOptions(c, ['mountainous'])).toEqual(['stone', 'space']);
+    expect(run.junkOptions(c, ['windy', 'mountainous'])).toEqual(['stone', 'space']);
+  });
+
+  it('Rested: 1 more junk slot, and Energy on offer; it stacks with Mountainous and Repetitive', () => {
+    expect(run.junkOptions(c, ['rested'])).toEqual(['time', 'space', 'energy']);
+    expect(run.junkCount(c, run.junkOptions(c, ['rested']), ['rested'])).toBe(3);
+    expect(run.junkOptions(c, ['mountainous', 'rested'])).toEqual(['stone', 'space', 'energy']);
+    const all = run.junkOptions(c, ['mountainous', 'rested', 'repetitive']);
+    expect(all).toEqual(['stone', 'space', 'energy', 'tolerance']);
+    expect(run.junkCount(c, all, ['mountainous', 'rested', 'repetitive'])).toBe(3);
+    expect(() => run.validateJunk(['stone', 'space'], all, c, ['rested'])).toThrow('Choose 3 junk');
+    expect(() => run.validateJunk(['stone', 'space', 'energy'], all, c, ['rested'])).not.toThrow();
   });
   it('suggestedJunk keeps the last choice when still offered, else the first options', () => {
     expect(run.suggestedJunk(['a', 'b', 'c'], undefined, c)).toEqual(['a', 'b']);
@@ -48,7 +59,7 @@ describe('road modifiers in the run', () => {
     expect(mods.length).toBeGreaterThan(0);
     const prepped = run.triggerRoadBattle(r, c);
     expect(prepped.prep).toMatchObject({ source: 'road', modifiers: mods });
-    const junk = run.suggestedJunk(run.junkOptions(c, mods), undefined, c);
+    const junk = run.suggestedJunk(run.junkOptions(c, mods), undefined, c, mods);
     const started = run.startBattle(prepped, loadout, junk, c).run;
     expect(started.lastJunk).toEqual(junk);
     expect(vi.mocked(combat.createBattle).mock.calls[0][0]).toMatchObject({ modifiers: mods, junk });

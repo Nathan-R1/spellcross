@@ -29,7 +29,7 @@
 //   turn of a Survive fight.
 // The same scores aim the placements, so the bot plays where it scored.
 import { content, type Content } from '../../src/content';
-import { chooseTool, endTurn, enemyTileSpeed, winConditions, findSets, inLineCells, isLocked, pendingGroupSize, placeGroup, placementCells, playerMove, tileAt, turnEndFiring } from '../../src/engine/combat';
+import { chooseTool, endTurn, tileSpeed, winConditions, findSets, inLineCells, isLocked, pendingGroupSize, placeGroup, placementCells, playerMove, tileAt, turnEndFiring } from '../../src/engine/combat';
 import { genCell } from '../../src/content/enemies';
 import type { BattleState, Board, Placement, Pos, Tile, TimedEvent } from '../../src/engine/types';
 
@@ -94,7 +94,7 @@ function turnOfHit(s: BattleState, c: Content, t: Tile, y: number): number {
   if (bottomDamage(c, t.id) <= 0) return Infinity;
   const wait = isLocked(t, s.round) ? 1 : 0;
   if (y === H - 1) return 1 + wait;
-  const speed = enemyTileSpeed(c, s.enemyId, t.id);
+  const speed = tileSpeed(c, s.enemyId, t);
   return speed > 0 ? Math.ceil((H - y) / speed) + wait : Infinity;
 }
 
@@ -152,7 +152,7 @@ function forecastColumn(s: BattleState, c: Content, b: Board, x: number): { hits
       const dmg = bottomDamage(c, t.id);
       const leaves = (def.triggers.atBottom ?? []).some((e) => e.type === 'removeSelf');
       const push = (def.triggers.eachStep ?? []).reduce((n, e) => n + (e.type === 'attack' && e.targets.type === 'below' ? e.dmg : 0), 0);
-      const speed = enemyTileSpeed(c, s.enemyId, t.id);
+      const speed = tileSpeed(c, s.enemyId, t);
       let p = y;
       if (speed === 0 && p === H - 1) {
         hits[k] += dmg;

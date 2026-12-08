@@ -104,6 +104,14 @@ function posOf(b: Board, uid: number): Pos | null {
 export const enemyTileSpeed = (c: Content, enemyId: string, tileId: string): number =>
   c.enemies[enemyId]?.tileSpeed?.[tileId] ?? c.enemyTiles[tileId].speed;
 
+/** One enemy tile's steps per enemy turn: its fight's speed plus its tile modifiers' speedBonus (Hasty). */
+export const tileSpeed = (c: Content, enemyId: string, t: Tile): number =>
+  enemyTileSpeed(c, enemyId, t.id) + (t.mods ?? []).reduce((n, m) => n + (c.tileModifiers[m]?.speedBonus ?? 0), 0);
+
+/** A linked tile (Energy): its On link joins any set formed next to it. */
+const isLinked = (t: Tile | null) => !!t && !t.choosing && (t.kind === 'junk' ? JUNK[t.id] : t.kind === 'blessing' ? BLESSINGS[t.id] : undefined)
+  ?.triggers.onLink?.some((e) => e.type === 'joinLinkedSet') === true;
+
 /** Is this tile Locked right now (combat § 4.4)? */
 export const isLocked = (t: Tile | null, round: number) => !!t && t.lockedUntil !== undefined && t.lockedUntil >= round;
 
@@ -428,6 +436,22 @@ export function findSets(s: BattleState): FoundSet[] {
       }
     }
   }
+  // Linked tiles (Energy): one next to a set's own tiles joins it, counting as a tile of that set (it clears with it
+  // and counts towards its size and shape). First set in reading order wins; links don't chain.
+  const linked = new Set<number>();
+  for (const st of sets) {
+    const join: Pos[] = [];
+    for (const p of st.cells) {
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const q = { x: p.x + dx, y: p.y + dy };
+        const i = idx(b, q.x, q.y);
+        if (!inBounds(b, q) || linked.has(i) || taken.has(i) || !isLinked(tileAt(b, q.x, q.y))) continue;
+        linked.add(i);
+        join.push(q);
+      }
+    }
+    if (join.length) st.cells = [...st.cells, ...join].sort((a, c2) => a.y - c2.y || a.x - c2.x);
+  }
   // Strengthen (Anoint): each point on a tile in the set (or pulled in by Supportive) counts +1 tile.
   for (const st of sets) {
     for (const p of [...st.cells, ...st.support]) {
@@ -671,7 +695,13 @@ function gain(ctx: Ctx, what: Gainable, v: number, source?: string): string[] {
     case 'block': p.block += v; return [`+${v} Block${tag}`];
     case 'critical': p.critical += v; return [`Critical +${v}`];
     case 'foresight': p.foresight += v; return [`Foresight +${v}`];
-    case 'moves': s.movesLeft += v; return [`+${v} move${v > 1 ? 's' : ''}`];
+    case 'moves': {
+      // Exhausting can take moves away: never below 0.
+      const before = s.movesLeft;
+      s.movesLeft = Math.max(0, s.movesLeft + v);
+      const d = s.movesLeft - before;
+      return [`${d >= 0 ? '+' : ''}${d} move${Math.abs(d) === 1 ? '' : 's'}`];
+    }
     case 'courage': {
       const before = p.hp;
       p.hp = Math.min(p.maxHp, p.hp + v);
@@ -1126,7 +1156,7 @@ function activateEnemies(ctx: Ctx) {
     if (isLocked(t, s.round)) continue; // Locked: no steps, no At bottom
     ctx.by = `enemy:${t.id}`;
     const triggers = tileTriggers(c, s, t);
-    const speed = enemyTileSpeed(c, s.enemyId, t.id);
+    const speed = tileSpeed(c, s.enemyId, t);
     const step = triggers.eachStep ?? [];
     // The push: an Each step Attack on the tile below. It moves in if that breaks the tile.
     const pushDmg = step.reduce((n, e) => n + (e.type === 'attack' && e.targets.type === 'below' ? e.dmg : 0), 0);
@@ -1246,6 +1276,20 @@ export function playerMove(state: BattleState, a: Pos, b: Pos, c: Content): Batt
   [bd.cells[ia], bd.cells[ib]] = [bd.cells[ib], bd.cells[ia]];
   ctx.s.movesLeft -= 1;
   emit(ctx, { type: 'swapped', a, b });
+  // On swap: each swapped tile that has it fires once (Burning: 1 damage to you; Exhausting: -1 move).
+  for (const p of [b, a]) {
+    const t = tileAt(bd, p.x, p.y);
+    if (!t) continue;
+    const effects = tileTriggers(c, ctx.s, t).onSwap ?? [];
+    if (!effects.length) continue;
+    ctx.by = t.kind === 'enemy' ? `enemy:${t.id}` : 'other:On swap'; // who hurt you, for the fight summary
+    const texts = effects.flatMap((e) => applyNow(ctx, e, p));
+    ctx.by = undefined;
+    const name = tileName(c, { kind: t.kind, id: t.kind === 'tool' ? ctx.s.tools[t.id]?.toolId ?? t.id : t.id });
+    const mods = (t.mods ?? []).map((m) => c.tileModifiers[m]?.name).filter(Boolean).join(', ');
+    emit(ctx, { type: 'effect', source: name, text: `${name}${mods ? ` (${mods})` : ''}: swapped${texts.length ? `, ${texts.join(', ')}` : ''}` });
+    if (ctx.s.outcome) return finish(ctx);
+  }
   proceed(ctx);
   return finish(ctx);
 }

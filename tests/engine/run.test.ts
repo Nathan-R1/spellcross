@@ -27,7 +27,7 @@ function runWithRoad(type: RoadType): { r: RunState; to: number } {
 }
 const loadoutOf = (r: RunState) => r.player.tools.slice(0, 3).map((t) => t.uid);
 /** The preselected junk for the prepared fight. */
-const junkOf = (r: RunState) => run.suggestedJunk(run.junkOptions(c, r.prep?.modifiers), undefined, c);
+const junkOf = (r: RunState) => run.suggestedJunk(run.junkOptions(c, r.prep?.modifiers), undefined, c, r.prep?.modifiers);
 /** Turn every enemy tile into Space and end the turn: the board has no enemy tiles, so it's won. */
 function clearEnemies(b: BattleState): BattleState {
   const battle = structuredClone(b);

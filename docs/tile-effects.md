@@ -46,6 +46,8 @@ the other. A trigger with no effects is **hidden**: there is never an "N/A" or "
 | **On activate** | The end of every enemy turn, after every enemy tile has moved, while the tile is on the board (Locked tiles skip it) | Greed, Depression |
 | **At bottom** | Each enemy turn the tile spends on the bottom row | Worry, Greed, Depression, Grief |
 | **On use** | An ability is used | Abilities |
+| **On link** | A set forms next to it (a **linked** tile). Links don't chain, and a tile links to the first set in reading order | Energy |
+| **On swap** | You swap it. Each swapped tile that has it fires once, after the swap and before any set resolves | Burning, Exhausting (tile modifiers) |
 
 Planned, not built yet: **Start of your turn**, **When broken**
 (the tile's own death).
@@ -60,6 +62,7 @@ An effect is a verb with its own sub-properties. Sub-properties that don't apply
 | **Create** | the tile (an icon, or random junk) and **where** (targets) | Greed: Create random junk on every adjacent tool |
 | **Gain** | what (**Block, Critical, Foresight, Moves, Courage**) and **how much**; **only in a line of 3+** (the tile must be in a straight row or column of 3+ tiles of its own kind, the same rule as a set, though it never forms one) | Thanksgiving: Gain: [Block], 1/tile. Community: Gain: [Block], 1 (only in a line of 3+) |
 | **Becomes** | the tile (Set formed only): the set's own tiles turn into it **in place** instead of clearing, so nothing falls into those cells. Supportive tiles pulled in still clear | Fellowship: Becomes [Community] |
+| **Count as linked set** | none (On link only): the linked tile counts as a tile of the set it's linked to. It joins the set: clears with it and counts towards its size and shape (`. . E P P P .` is a Prayer set of 4) | Energy |
 | **Becomes a chosen Tool** | none (Set formed only): the **middle** of the set (every tile but the two ends of the line: 1 of 3, 2 of 4, 3 of 5) waits in place while the instruction panel offers this battle's tools; it becomes the one you pick. The ends clear as usual. Waiting tiles never match. The choice is queued like a placement (`chooseTool`), and the tool tiles can make a set at once | Tolerance |
 | **Clears self** | none: the set just clears | Parked tools |
 | **Remove self** | none: the tile leaves the board. Not damage, so nothing breaks it and no On destroy; **unless in a line of 3+** (only while the tile is *not* in a straight row or column of 3+ of its own kind) | Grief, At bottom (after its hit). Community, End of turn: Remove self (unless in a line of 3+) |

@@ -118,12 +118,12 @@ describe('UI smoke', () => {
     render(<App />);
     const mods = document.querySelector('.prep-enemy .fight-mods')!;
     expect(mods.textContent).toContain('Mountainous');
-    expect(mods.textContent).toContain('Junk is Space and Stone, with no other options.');
+    expect(mods.textContent).toContain('Stone replaces Time in the junk options.');
     expect(mods.textContent).toContain('Windy');
-    expect([...document.querySelectorAll('.junk-card')].map((b) => b.textContent)).toEqual(['Space', 'Stone']);
+    expect([...document.querySelectorAll('.junk-card')].map((b) => b.textContent)).toEqual(['Stone', 'Space']);
     fireEvent.click(screen.getByText('FIGHT!'));
     await waitFor(() => screen.getByText('End Turn 1'));
-    expect(useStore.getState().run!.lastJunk).toEqual(['space', 'stone']);
+    expect(useStore.getState().run!.lastJunk).toEqual(['stone', 'space']);
     // The battle shows its modifiers' names on the enemy panel (set here in case the engine doesn't copy them yet).
     act(() => { const r = useStore.getState().run!; useStore.setState({ run: { ...r, battle: { ...r.battle!, modifiers: ['mountainous', 'windy'] } } }); });
     await waitFor(() => expect(document.querySelector('.enemy-panel .fight-mods.compact')?.textContent).toBe('MountainousWindy'));
@@ -181,7 +181,7 @@ describe('UI smoke', () => {
     await waitFor(() => screen.getByText(/^End Turn \d+$/));
     const b = useStore.getState().quick!.battle!;
     expect(b.modifiers).toEqual(['mountainous', 'relentless']);
-    expect(b.pool.filter((e) => e.kind !== 'tool').map((e) => e.id)).toEqual(['space', 'stone']);
+    expect(b.pool.filter((e) => e.kind !== 'tool').map((e) => e.id)).toEqual(['stone', 'space']);
     expect(b.board.cells.filter((t) => t?.kind === 'enemy').every((t) => t!.mods?.includes('unhealthy'))).toBe(true);
   });
 

@@ -64,6 +64,9 @@ export const blessings: Record<string, BlessingDef> = {
   // The Word's Stone: config.stoneHp HP (+ Patience on the tool that made it).
   stone: { id: 'stone', name: 'Stone', description: 'Never forms sets. Only damage clears it.', icon: 'tools/dud/rubble.png', color: '#7a6a55', hp: config.stoneHp, speed: 0,
     triggers: {} },
+  // Rested fights: a linked tile. A set formed next to it takes it in as one of its own tiles.
+  energy: { id: 'energy', name: 'Energy', description: 'A linked tile: a set formed next to it links it.', icon: 'junk/energy.svg', color: '#e8c547', hp: 1, speed: 0,
+    triggers: { onLink: [{ type: 'joinLinkedSet' }] } },
   // Fellowship's tiles.
   community: { id: 'community', name: 'Community', description: 'Never forms sets. Only damage clears it. Strengthen counts in a line: +1 Block per point, used up when it activates.', icon: 'junk/community.svg', color: '#8fb38a', ...T,
     // A loose one (not in a line of 3+) leaves at the end of your turn, so Fellowship walls have to be kept up.

@@ -202,7 +202,7 @@ export const useStore = create<Store>((set, get) => {
         guard(() => {
           run.validateLoadout(q.player, loadout, content);
           const modifiers = q.modifiers ?? [];
-          run.validateJunk(junk, run.junkOptions(content, modifiers), content);
+          run.validateJunk(junk, run.junkOptions(content, modifiers), content, modifiers);
           const setup = { player: q.player, enemyId: q.enemyId!, loadout, seed: forkSeed(q.seed, `quick:${q.enemyId}`), modifiers, junk };
           const { state } = createBattle(setup, content);
           set({ quick: { ...q, screen: 'battle', battle: state, lastLoadout: loadout, lastJunk: junk }, playback: { ...emptyPlayback, view: snapshot(state, content) }, selection: null });

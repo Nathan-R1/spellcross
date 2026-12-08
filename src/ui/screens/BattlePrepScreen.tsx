@@ -27,10 +27,10 @@ export function BattlePrepScreen() {
   const enemy = content.enemies[enemyId];
   const modifiers = quick ? quick.modifiers : run?.prep?.modifiers;
   const options = junkOptions(content, modifiers);
-  const junkSize = junkCount(content, options);
+  const junkSize = junkCount(content, options, modifiers);
   // With no more options than slots, all are taken and the choice is locked.
   const junkLocked = options.length <= junkSize;
-  const [junk, setJunk] = useState<string[]>(() => suggestedJunk(options, quick?.lastJunk ?? run?.lastJunk, content));
+  const [junk, setJunk] = useState<string[]>(() => suggestedJunk(options, quick?.lastJunk ?? run?.lastJunk, content, modifiers));
 
   const toggle = (uid: string) => {
     if (loadout.includes(uid)) setLoadout(loadout.filter((u) => u !== uid));

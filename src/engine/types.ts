@@ -82,6 +82,11 @@ export type Effect =
    * match, until you choose.
    */
   | { type: 'becomesChosenTool' }
+  /**
+   * On link only: this tile counts as a tile of the set it's linked to, joining it (it clears with the set and counts
+   * towards its size and shape). A set links the linked tiles next to its own tiles (Energy).
+   */
+  | { type: 'joinLinkedSet' }
   /** Nothing else happens: the set just clears. */
   | { type: 'clearsSelf' }
   /**
@@ -90,9 +95,9 @@ export type Effect =
    */
   | { type: 'removeSelf'; unlessInLine?: boolean };
 
-export type TriggerId = 'setFormed' | 'turnEnd' | 'eachStep' | 'onActivate' | 'atBottom' | 'onUse';
+export type TriggerId = 'setFormed' | 'turnEnd' | 'eachStep' | 'onActivate' | 'atBottom' | 'onUse' | 'onLink' | 'onSwap';
 /** Display and resolve order. */
-export const TRIGGERS: readonly TriggerId[] = ['setFormed', 'turnEnd', 'eachStep', 'onActivate', 'atBottom', 'onUse'];
+export const TRIGGERS: readonly TriggerId[] = ['setFormed', 'onLink', 'onSwap', 'turnEnd', 'eachStep', 'onActivate', 'atBottom', 'onUse'];
 
 /**
  * When something happens, and what it does. A tile forms sets only if it has `setFormed`.
@@ -102,6 +107,8 @@ export const TRIGGERS: readonly TriggerId[] = ['setFormed', 'turnEnd', 'eachStep
  *   onActivate: end of every enemy turn, while on the board
  *   atBottom:   each enemy turn on the bottom row
  *   onUse:      an ability is used
+ *   onLink:     a set forms next to it (a linked tile: Energy)
+ *   onSwap:     you swap it (each swapped tile with it fires: Burning, Exhausting)
  */
 export type Triggers = Partial<Record<TriggerId, Effect[]>>;
 
@@ -134,6 +141,8 @@ export interface TileModifierDef {
   /** Free text for anything the triggers don't say. */
   description: string;
   hpBonus?: number;
+  /** Extra steps per enemy turn (Hasty). */
+  speedBonus?: number;
   triggers?: Triggers;
 }
 
@@ -154,6 +163,10 @@ export interface FightModifierDef {
   junk?: string[];
   /** Adds these to the junk options, after any replacement (Repetitive: Tolerance). */
   addJunk?: string[];
+  /** Swaps junk options: each key, if offered, is replaced by its value (Mountainous: Time → Stone). */
+  replaceJunk?: Record<string, string>;
+  /** More junk taken into the fight: config.junkSlots + this (Rested: +1). */
+  junkSlots?: number;
   /** Tile modifiers given to every matching tile in this fight, whenever it's made (`id` omitted: every tile of that kind). */
   tileMods?: { kind: TileKind; id?: string; mod: string }[];
 }

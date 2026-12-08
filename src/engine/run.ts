@@ -372,32 +372,38 @@ export function validateLoadout(player: Player, loadout: string[], c: Content) {
 }
 
 /**
- * The junk options for a fight: the union, in order, of the junk lists of its modifiers that have one (otherwise
- * config.junk), then every modifier's addJunk (Repetitive: Tolerance). Each is a junk id or a blessing id (Stone).
+ * The junk options for a fight, in order: the union of the junk lists of its modifiers that have one (otherwise
+ * config.junk); then each modifier's replaceJunk swaps (Mountainous: Time -> Stone); then every modifier's addJunk
+ * (Repetitive: Tolerance; Rested: Energy). Each is a junk id or a blessing id (Stone, Energy).
  */
 export function junkOptions(c: Content, modifiers?: readonly string[]): string[] {
-  const out: string[] = [];
-  for (const id of modifiers ?? []) for (const j of c.fightModifiers[id]?.junk ?? []) if (!out.includes(j)) out.push(j);
+  const mods = (modifiers ?? []).map((id) => c.fightModifiers[id]).filter((m) => !!m);
+  let out: string[] = [];
+  for (const m of mods) for (const j of m.junk ?? []) if (!out.includes(j)) out.push(j);
   if (!out.length) out.push(...c.config.junk);
-  // Then any modifier's additions (Repetitive: Tolerance).
-  for (const id of modifiers ?? []) for (const j of c.fightModifiers[id]?.addJunk ?? []) if (!out.includes(j)) out.push(j);
+  for (const m of mods) out = out.map((j) => m.replaceJunk?.[j] ?? j).filter((j, i, all) => all.indexOf(j) === i);
+  for (const m of mods) for (const j of m.addJunk ?? []) if (!out.includes(j)) out.push(j);
   return out;
 }
 
-/** How many junk options a fight takes: config.junkSlots, or all of them when there are fewer. */
-export const junkCount = (c: Content, options: readonly string[]) => Math.min(c.config.junkSlots, options.length);
+/**
+ * How many junk options a fight takes: config.junkSlots plus its modifiers' junkSlots (Rested: +1), or all of them
+ * when there are fewer.
+ */
+export const junkCount = (c: Content, options: readonly string[], modifiers?: readonly string[]) =>
+  Math.min(c.config.junkSlots + (modifiers ?? []).reduce((n, id) => n + (c.fightModifiers[id]?.junkSlots ?? 0), 0), options.length);
 
 /** Check a junk choice: exactly junkCount distinct ids, all from the options. */
-export function validateJunk(junk: string[], options: readonly string[], c: Content) {
-  const need = junkCount(c, options);
+export function validateJunk(junk: string[], options: readonly string[], c: Content, modifiers?: readonly string[]) {
+  const need = junkCount(c, options, modifiers);
   if (junk.length !== need) throw new Error(`Choose ${need} junk`);
   if (new Set(junk).size !== junk.length) throw new Error('Duplicate junk');
   if (junk.some((j) => !options.includes(j))) throw new Error('That junk is not on offer');
 }
 
 /** The junk to preselect: the last choice's options still on offer, topped up from the options in order. */
-export function suggestedJunk(options: readonly string[], last: string[] | undefined, c: Content): string[] {
-  const need = junkCount(c, options);
+export function suggestedJunk(options: readonly string[], last: string[] | undefined, c: Content, modifiers?: readonly string[]): string[] {
+  const need = junkCount(c, options, modifiers);
   const picked = (last ?? []).filter((j) => options.includes(j)).slice(0, need);
   for (const j of options) if (picked.length < need && !picked.includes(j)) picked.push(j);
   return picked;
@@ -408,7 +414,7 @@ export function startBattle(prev: RunState, loadout: string[], junk: string[], c
   const prep = run.prep;
   if (!prep) throw new Error('No battle to start');
   validateLoadout(run.player, loadout, c);
-  validateJunk(junk, junkOptions(c, prep.modifiers), c);
+  validateJunk(junk, junkOptions(c, prep.modifiers), c, prep.modifiers);
   run.battleCount += 1;
   run.lastLoadout = [...loadout];
   run.lastJunk = [...junk];

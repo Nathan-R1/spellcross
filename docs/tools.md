@@ -43,6 +43,7 @@ Sizes are always counted as **tiles in the set**. A tile whose damage reaches it
 | **Space** (junk) | (none: never forms sets) | |
 | **Community** (blessing) | End of turn | Gain: Block, 1 (only in a line of 3+). Remove self (unless in a line of 3+). Never forms sets |
 | **Stone** (blessing) | (none: never forms sets) | |
+| **Energy** (blessing) | On link | Count as the tile of the set it's linked to. Never forms sets by itself. Only the Rested fight modifier offers it (as a junk option) |
 | **Abstain** | On use | Attack: Choose anywhere (1 tile) · Dmg 10 |
 | **Stand Firm** | On use | Gain: Block, 5 |
 | **Many Fish** | On use | Attack: Choose shape (line of 3, horizontal or vertical) · Dmg 1 |

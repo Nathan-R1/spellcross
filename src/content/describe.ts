@@ -30,6 +30,7 @@ export interface AttrRow {
 
 export const TRIGGER_LABEL: Record<TriggerId, string> = {
   setFormed: 'Set formed', turnEnd: 'End of turn', eachStep: 'Each step', onActivate: 'On activate', atBottom: 'At bottom', onUse: 'On use',
+  onLink: 'On link', onSwap: 'On swap',
 };
 
 const GAIN_LABEL: Record<Gainable, string> = { block: 'Block', critical: 'Critical', foresight: 'Foresight', moves: 'Moves', courage: 'Courage' };
@@ -124,6 +125,8 @@ export function effectRows(e: Effect, depth: number, bonusDmg = 0): AttrRow[] {
       return [{ depth, parts: ['Becomes ', e.what, ' (in place, nothing falls)'] }];
     case 'becomesChosenTool':
       return [{ depth, parts: ['The middle of this set becomes a Tool of your choice'] }];
+    case 'joinLinkedSet':
+      return [{ depth, parts: ['Count as the tile of the set it is linked to'] }];
     case 'clearsSelf':
       return [{ depth, parts: ['Clears self'] }];
     case 'removeSelf':
@@ -202,6 +205,7 @@ export function describeTileModifier(id: string): ModifierDescription {
   if (!m) return { name: id, description: '', rows: [] };
   const rows: AttrRow[] = [];
   if (m.hpBonus) rows.push({ depth: 0, parts: [`+${m.hpBonus} HP`] });
+  if (m.speedBonus) rows.push({ depth: 0, parts: [`+${m.speedBonus} Speed`] });
   rows.push(...triggerRows(m.triggers ?? {}));
   return { name: m.name, description: m.description, rows };
 }
@@ -290,6 +294,7 @@ function effectSummary(e: Effect): string {
     case 'create': return 'Create a tile';
     case 'becomes': return 'Becomes another tile';
     case 'becomesChosenTool': return 'Becomes a tool of your choice';
+    case 'joinLinkedSet': return 'Joins the set next to it';
     case 'clearsSelf': return 'Nothing';
     case 'removeSelf': return 'Leaves the board';
   }

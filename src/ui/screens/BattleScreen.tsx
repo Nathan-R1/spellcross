@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { content } from '../../content';
 import { genCell } from '../../content/enemies';
-import { enemyTileSpeed, incomingHits, isLocked, turnEndFiring, pendingGroupSize, placementCells, previewPlacements, snapshot, upcomingGrid } from '../../engine/combat';
+import { incomingHits, tileSpeed, isLocked, turnEndFiring, pendingGroupSize, placementCells, previewPlacements, snapshot, upcomingGrid } from '../../engine/combat';
 import type { BattleState, Placement, Pos, Tile, TimedEvent, ViewSnapshot } from '../../engine/types';
 import { activeBattle, useStore } from '../../state/store';
 import { AbilityBar, Asset, HpBar, Modal, openStatus, openTile, Parts, TileIcon, TopBar, useLongPress, toolTint, WinConditions } from '../components/common';
@@ -346,7 +346,7 @@ function TileView({ t, inAim, battle, x, y, tile, selected, aimed, applyMark, lo
         {shining && <span className="shine" />}
         {t.kind === 'blessing' && t.hp < t.maxHp && <span className="crack" />}
         {(enemy || (t.kind !== 'blessing' && t.maxHp > 1)) && <span className="hp">{t.hp}</span>}
-        {enemy && <span className="speed">{'↓'.repeat(enemyTileSpeed(content, battle.enemyId, t.id))}</span>}
+        {enemy && <span className="speed">{'↓'.repeat(tileSpeed(content, battle.enemyId, t))}</span>}
         {ghost && <span className="stone-ghost" style={{ backgroundImage: `url(/assets/${ghost})` }} />}
         {breaks && <span className="breaks">✕</span>}
         {locked && <span className="locked" />}

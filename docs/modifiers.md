@@ -16,10 +16,14 @@ Content: `src/content/modifiers.ts`. Types: `FightModifierDef` and `TileModifier
 
 | Fight modifier | Rating | What it does |
 |---|---|---|
-| **Mountainous** | 0 | The junk options are **Space** and **Stone**, nothing else. Stone is a blessing (3 HP, never forms sets), not junk, but it counts as a junk option here |
+| **Mountainous** | 0 | **Stone replaces Time** in the junk options (`replaceJunk`), so it stacks with modifiers that add junk or slots. Stone is a blessing (3 HP, never forms sets), not junk, but it counts as a junk option here. (Until 2026-12-08: the options were only Space and Stone) |
 | **Windy** | +1 | Space tiles are **Temporary** |
 | **Relentless** | -1 | Every enemy tile is **Unhealthy** |
 | **Repetitive** | +1 | **Tolerance** is one of the junk options (with Time and Space: 3 options for 2 slots, so a real choice) |
+| **Rested** | +2 | Take **1 more junk** into the fight (3 instead of 2), and **Energy** is one of the junk options |
+| **Hasty** | -1 | Every enemy tile is **Hasty** |
+| **Worldly** | -2 | Every enemy tile is **Burning** |
+| **Exhausting** | -1 | Every tile that isn't a tool (junk, blessings, enemy tiles) is **Exhausting** |
 
 **Rating** (`rating`): how good or bad the modifier makes the fight for you. Positive helps, negative hurts, and they
 add up, so a -10 fight is far worse than a 0 one. Nothing uses it yet.
@@ -31,6 +35,8 @@ active for the enemy you then pick.
 A fight modifier can:
 
 - **`junk`**: replace the fight's junk options (§3);
+- **`replaceJunk`**: swap single options (Mountainous: `{ time: 'stone' }`);
+- **`junkSlots`**: take more junk into the fight (Rested: +1);
 - **`addJunk`**: add to them, after any replacement (Repetitive: Tolerance);
 - **`tileMods`**: give a tile modifier to every tile of a kind (`{ kind: 'enemy', mod: 'unhealthy' }`), or only to
   one tile of that kind (`{ kind: 'junk', id: 'space', mod: 'temporary' }`; for tools, `id` is the tool's id).
@@ -41,6 +47,9 @@ A fight modifier can:
 |---|---|
 | **Temporary** | End of turn: Remove self. The tile leaves at the end of your turn (not damage, so nothing breaks it and no On destroy), the tiles above fall and the column refills before the enemy turn moves anything. Locked tiles skip it |
 | **Unhealthy** | +1 HP (HP and max HP) |
+| **Hasty** | +1 Speed (`speedBonus`): one more step each enemy turn. The board's arrows and the sim bot use it (`tileSpeed`) |
+| **Burning** | On swap: Attack (You, Dmg 1). Swapping it hurts you at once; swapping two Burning tiles, 2 (Block absorbs it) |
+| **Exhausting** | On swap: Gain Moves -1. Swapping it costs 1 more move; two Exhausting tiles, 2 more. Moves never go below 0, and running out ends your turn |
 
 Rules (`src/engine/combat.ts`):
 
@@ -68,6 +77,11 @@ all taken and locked.
 - A blessing in the pool is made with its own HP (Stone: 3) and is still a blessing: it never forms sets and junk-only
   effects skip it.
 - "Random junk" (Greed's Create) picks only real junk from the pool, never a blessing.
+
+### Junk share
+
+However many junk types a fight takes, junk is the same share of new tiles: `config.pool.junk` (30%) split evenly
+between them (2 types: 15% each; 3 with Rested: 10% each).
 
 ## 4. Adding one
 
