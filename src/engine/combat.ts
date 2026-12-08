@@ -24,6 +24,10 @@ export interface BattleSetup {
   /** Tool instance uids taken into this battle (3). */
   loadout: string[];
   seed: number;
+  /** Fight modifier ids (content.fightModifiers), e.g. from the road. Default: none. */
+  modifiers?: string[];
+  /** Junk options chosen for the pool (config.junkSlots of them; junk or blessing ids). Default: config.junk. */
+  junk?: string[];
 }
 
 interface Ctx {

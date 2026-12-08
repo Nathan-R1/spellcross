@@ -59,6 +59,8 @@ export interface Road {
   b: number;
   /** 1 = curve one way, -1 = the other, 0 = S-curve, -2 = straight (highways). */
   curve: 1 | -1 | 0 | -2;
+  /** Fight modifier ids (content.fightModifiers) the fight on this road takes. Missing: none. */
+  modifiers?: string[];
 }
 
 export interface WorldMap {

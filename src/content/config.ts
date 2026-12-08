@@ -13,7 +13,18 @@ export const config = {
   /** Tools taken into each battle (combat §2.1). */
   loadoutSize: 3,
   startingTools: ['anoint', 'prayer', 'thanksgiving', 'word', 'prophecy', 'worship', 'preaching', 'fellowship'],
+  /**
+   * The junk options for a fight with no modifier that changes them (fight modifiers: content/modifiers.ts). An
+   * option is a junk id, or a blessing id (Mountainous: Stone), looked up in content.junk first, then content.blessings.
+   */
   junk: ['time', 'space'],
+  /** Junk types taken into each battle (Choose X Junk on battle prep). */
+  junkSlots: 2,
+  /**
+   * Fight modifiers rolled onto each road and trail when the map is made (highways: none): [chance of 1 or more, 2 or
+   * more, 3]. Each modifier is a different one, picked at random from content.fightModifiers.
+   */
+  roadModifierChance: { road: [0.5, 0.25, 0.05], trail: [1, 0.5, 0.25] } as Record<'road' | 'trail', number[]>,
   stoneHp: 3,
   /** Foresight needed per +1 damage (and +1 Stone HP) on Truth tools. */
   foresightPerBonus: 3,

@@ -116,6 +116,35 @@ export interface TileDef {
   triggers: Triggers;
 }
 
+// ---------------------------------------------------------------- modifiers (fights and tiles)
+
+/**
+ * A tile modifier: something extra on one tile, shown at the bottom of its popup. Its triggers run as if they were the
+ * tile's own (added after them); `hpBonus` raises HP and max HP when the tile is made.
+ */
+export interface TileModifierDef {
+  id: string;
+  name: string;
+  /** Free text for anything the triggers don't say. */
+  description: string;
+  hpBonus?: number;
+  triggers?: Triggers;
+}
+
+/**
+ * A fight modifier: rolled onto a road or trail on the map and carried into the fight it leads to. Any fight can take
+ * any modifier. Shown next to the road, and on the fight info panel (prep and battle).
+ */
+export interface FightModifierDef {
+  id: string;
+  name: string;
+  description: string;
+  /** Replaces the junk options for this fight (default: config.junk). Junk ids, or blessing ids (Stone). */
+  junk?: string[];
+  /** Tile modifiers given to every matching tile in this fight, whenever it's made (`id` omitted: every tile of that kind). */
+  tileMods?: { kind: TileKind; id?: string; mod: string }[];
+}
+
 /** What a tool is for; it also sets the tool's tile colour (docs/tools.md § 1.3). */
 export type ToolRole = 'attack' | 'defense' | 'control' | 'support';
 
@@ -257,6 +286,8 @@ export interface Tile {
   lockedUntil?: number;
   /** Strengthen points (Anoint): the set this tile clears in counts this many tiles bigger. */
   strength?: number;
+  /** Tile modifier ids (content.tileModifiers), e.g. a fight modifier's. Shown at the bottom of the tile popup. */
+  mods?: string[];
 }
 
 export interface Board {
@@ -316,8 +347,10 @@ export interface BattleState {
   /** Next generated-row index for each column (starts at the board height). */
   genPos: number[];
   tools: Record<string, BattleTool>;
-  /** Weighted pool for normal cells. */
-  pool: { kind: 'tool' | 'junk'; id: string; weight: number }[];
+  /** Weighted pool for normal cells. A junk option can be a blessing (Mountainous: Stone). */
+  pool: { kind: 'tool' | 'junk' | 'blessing'; id: string; weight: number }[];
+  /** Fight modifier ids (content.fightModifiers) this battle was started with. Missing in old saves: none. */
+  modifiers?: string[];
   player: BattlePlayer;
   movesLeft: number;
   round: number;

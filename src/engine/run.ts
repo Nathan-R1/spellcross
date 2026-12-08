@@ -30,6 +30,8 @@ export interface EventState {
 export interface PrepState {
   enemyId: string;
   source: 'road' | 'event' | 'boss' | 'debug';
+  /** Fight modifier ids (content.fightModifiers), e.g. from the road. Missing: none. */
+  modifiers?: string[];
 }
 
 export interface RunState {
