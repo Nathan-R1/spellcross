@@ -53,6 +53,8 @@ export interface RunState {
   result: null | { outcome: 'victory' | 'defeat'; gold: number; fruit: FruitId | null; boss: boolean };
   /** Tool uids from the last battle's loadout, preselected at the next battle prep. */
   lastLoadout?: string[];
+  /** The last battle's junk choice, preselected at the next battle prep when it's still on offer. */
+  lastJunk?: string[];
   /** The last fight's totals, for the result and defeat screens. */
   lastFight?: FightSummary;
   /** Message shown at defeat ("Your journey ends"), or run victory. */
@@ -143,7 +145,7 @@ export function triggerRoadBattle(prev: RunState, c: Content): RunState {
   run.travel.battleDone = true;
   const road = run.map.roads[run.travel.roadId];
   const tier: Tier = road.type === 'trail' ? 'elite' : 'normal';
-  return touch(openPrep(run, pickEnemy(run, tier, c), 'road'));
+  return touch(openPrep(run, pickEnemy(run, tier, c), 'road', road.modifiers));
 }
 
 /** The UI calls this when the token arrives. Opens the stop's event, the boss, or nothing. */
@@ -355,8 +357,8 @@ function afterPopup(run: RunState, c: Content): RunState {
 
 // ---------------------------------------------------------------- battles
 
-function openPrep(run: RunState, enemyId: string, source: PrepState['source']): RunState {
-  run.prep = { enemyId, source };
+function openPrep(run: RunState, enemyId: string, source: PrepState['source'], modifiers?: string[]): RunState {
+  run.prep = modifiers?.length ? { enemyId, source, modifiers: [...modifiers] } : { enemyId, source };
   run.screen = 'prep';
   return run;
 }
@@ -369,14 +371,48 @@ export function validateLoadout(player: Player, loadout: string[], c: Content) {
   if (loadout.some((uid) => !player.tools.some((t) => t.uid === uid))) throw new Error('Unknown tool');
 }
 
-export function startBattle(prev: RunState, loadout: string[], c: Content): { run: RunState; events: TimedEvent[] } {
+/**
+ * The junk options for a fight: the union, in order, of the junk lists of its modifiers that have one; otherwise
+ * config.junk. Each is a junk id or a blessing id (Stone).
+ */
+export function junkOptions(c: Content, modifiers?: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const id of modifiers ?? []) for (const j of c.fightModifiers[id]?.junk ?? []) if (!out.includes(j)) out.push(j);
+  return out.length ? out : [...c.config.junk];
+}
+
+/** How many junk options a fight takes: config.junkSlots, or all of them when there are fewer. */
+export const junkCount = (c: Content, options: readonly string[]) => Math.min(c.config.junkSlots, options.length);
+
+/** Check a junk choice: exactly junkCount distinct ids, all from the options. */
+export function validateJunk(junk: string[], options: readonly string[], c: Content) {
+  const need = junkCount(c, options);
+  if (junk.length !== need) throw new Error(`Choose ${need} junk`);
+  if (new Set(junk).size !== junk.length) throw new Error('Duplicate junk');
+  if (junk.some((j) => !options.includes(j))) throw new Error('That junk is not on offer');
+}
+
+/** The junk to preselect: the last choice's options still on offer, topped up from the options in order. */
+export function suggestedJunk(options: readonly string[], last: string[] | undefined, c: Content): string[] {
+  const need = junkCount(c, options);
+  const picked = (last ?? []).filter((j) => options.includes(j)).slice(0, need);
+  for (const j of options) if (picked.length < need && !picked.includes(j)) picked.push(j);
+  return picked;
+}
+
+export function startBattle(prev: RunState, loadout: string[], junk: string[], c: Content): { run: RunState; events: TimedEvent[] } {
   const run = clone(prev);
   const prep = run.prep;
   if (!prep) throw new Error('No battle to start');
   validateLoadout(run.player, loadout, c);
+  validateJunk(junk, junkOptions(c, prep.modifiers), c);
   run.battleCount += 1;
   run.lastLoadout = [...loadout];
-  const setup: BattleSetup = { player: run.player, enemyId: prep.enemyId, loadout, seed: forkSeed(run.seed, `battle:${run.battleCount}`) };
+  run.lastJunk = [...junk];
+  const setup: BattleSetup = {
+    player: run.player, enemyId: prep.enemyId, loadout, seed: forkSeed(run.seed, `battle:${run.battleCount}`),
+    modifiers: [...(prep.modifiers ?? [])], junk: [...junk],
+  };
   const { state, events } = createBattle(setup, c);
   run.battle = state;
   run.screen = 'battle';
@@ -495,9 +531,12 @@ function touch(run: RunState): RunState {
 
 // ---------------------------------------------------------------- debug
 
-export function debugBattle(prev: RunState, enemyId: string, c: Content): RunState {
+/** Open battle prep against any enemy, optionally with fight modifiers (for testing them). */
+export function debugBattle(prev: RunState, enemyId: string, c: Content, modifiers?: string[]): RunState {
   if (!c.enemies[enemyId]) throw new Error(`Unknown enemy ${enemyId}`);
-  return touch(openPrep(clone(prev), enemyId, 'debug'));
+  const unknown = modifiers?.find((m) => !c.fightModifiers[m]);
+  if (unknown) throw new Error(`Unknown fight modifier ${unknown}`);
+  return touch(openPrep(clone(prev), enemyId, 'debug', modifiers));
 }
 
 export function debugEvent(prev: RunState, eventId: string, c: Content): RunState {

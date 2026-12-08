@@ -2,7 +2,9 @@
 // WorldMapRenderer's terrain/river geometry, including its quirks (e.g. pickByChance totals exclude
 // boosts). Coordinates use y-down (SVG); Spellford is y-up, which only mirrors the picture.
 
-import { createRng, type Rng } from './rng';
+import { config } from '../content/config';
+import { fightModifiers } from '../content/modifiers';
+import { createRng, forkSeed, type Rng } from './rng';
 
 export type StopType = 'town' | 'village' | 'campfire' | 'market' | 'encounter' | 'start' | 'finish';
 export type RoadType = 'highway' | 'road' | 'trail';
@@ -74,7 +76,7 @@ export interface WorldMap {
 /** Spellford-style nextInt(a, b) and nextFloat on top of our RNG. */
 const nextInt = (r: Rng, a: number, b: number) => r.int(a, b);
 
-export function generateMap(seed: number, width: number, height: number): WorldMap {
+export function generateMap(seed: number, width: number, height: number, modifierIds: readonly string[] = Object.keys(fightModifiers)): WorldMap {
   const rng = createRng(seed);
   const stops: Stop[] = [];
   const roads: Road[] = [];
@@ -227,7 +229,25 @@ export function generateMap(seed: number, width: number, height: number): WorldM
     }
   }
 
+  rollRoadModifiers(seed, roads, modifierIds);
   return { width, height, stops, roads, paths: [p1, p2, p3].map((p) => p.map((s) => s.id)) };
+}
+
+/**
+ * Fight modifiers for each road and trail (highways: none), from their own RNG stream so the map itself is the same
+ * as without them. config.roadModifierChance gives the chances of 1+, 2+ and 3; each is a different id.
+ */
+function rollRoadModifiers(seed: number, roads: Road[], ids: readonly string[]) {
+  const rng = createRng(forkSeed(seed, 'road-modifiers'));
+  for (const road of roads) {
+    if (road.type === 'highway') continue;
+    const chances = config.roadModifierChance[road.type];
+    let count = 0;
+    while (count < Math.min(chances.length, ids.length) && rng.next() < chances[count]) count++;
+    if (count === 0) continue;
+    const left = [...ids];
+    road.modifiers = Array.from({ length: count }, () => left.splice(rng.int(0, left.length), 1)[0]);
+  }
 }
 
 export function neighbours(map: WorldMap, stopId: number): { stop: Stop; road: Road }[] {
@@ -266,6 +286,26 @@ export function roadPath(map: WorldMap, road: Road, fromId = road.a): string {
   const px = (-dy / len) * off * road.curve * sign;
   const py = (dx / len) * off * road.curve * sign;
   return `M${x1},${y1} Q${(x1 + x2) / 2 + px},${(y1 + y2) / 2 + py} ${x2},${y2}`;
+}
+
+/**
+ * The middle of a road as roadPath draws it, and the unit normal there pointing to the outside of its bend (any side
+ * for straight roads and S-curves). For labels next to the road.
+ */
+export function roadMidpoint(map: WorldMap, road: Road): { x: number; y: number; nx: number; ny: number } {
+  const s1 = map.stops[road.a];
+  const s2 = map.stops[road.b];
+  const dx = s2.x - s1.x;
+  const dy = s2.y - s1.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const mx = (s1.x + s2.x) / 2;
+  const my = (s1.y + s2.y) / 2;
+  const nx = -dy / len;
+  const ny = dx / len;
+  if (road.curve === -2 || road.type === 'highway' || road.curve === 0) return { x: mx, y: my, nx, ny };
+  // A quadratic with its control point off the chord's middle by `off`: the curve's middle is half that way.
+  const off = len * 0.15 * road.curve;
+  return { x: mx + nx * off * 0.5, y: my + ny * off * 0.5, nx: nx * road.curve, ny: ny * road.curve };
 }
 
 // ---------------------------------------------------------------- terrain (WorldMapRenderer port)
