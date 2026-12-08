@@ -1,4 +1,5 @@
 import { content } from '../../content';
+import { ModifierIcon } from '../components/FightModifiers';
 import { useStore } from '../../state/store';
 import { Asset, FruitIcon } from '../components/common';
 import { EnemyPatternPreview } from '../components/EnemyPattern';
@@ -91,7 +92,7 @@ export function EnemyPickerScreen() {
           {Object.values(content.fightModifiers).map((m) => (
             <button key={m.id} className={`btn modifier-pick ${active.includes(m.id) ? 'selected' : ''}`} aria-pressed={active.includes(m.id)}
               onClick={() => quickToggleModifier(m.id)}>
-              <b className="fight-mod-name">{m.name}</b>
+              <span className="modifier-pick-name"><ModifierIcon mod={m} size={Math.round(20 * s)} /><b className="fight-mod-name">{m.name}</b></span>
               <span className="dim">{m.description}</span>
             </button>
           ))}

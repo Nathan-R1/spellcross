@@ -356,7 +356,11 @@ h3 { font-size: calc(19px * var(--s)); }
 /* Fight modifiers (content/modifiers.ts): on the prep info panel and the battle's enemy panel and popup. */
 .fight-mods { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,.12); font-size: calc(14px * var(--s)); }
 .fight-mod-name { color: #ffd98a; }
-.fight-mods.compact { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 8px; margin-top: 0; padding-top: 2px; font-size: calc(12px * var(--s)); font-style: italic; }
+.fight-mods.compact { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 6px; margin-top: 0; padding-top: 2px; font-size: calc(12px * var(--s)); font-style: italic; }
+/* Modifier icons: inline before a name, or alone in the compact row. */
+.fight-mod-icon { display: inline-block; vertical-align: middle; flex: none; }
+.fight-mod-compact { display: inline-flex; }
+.modifier-pick-name { display: inline-flex; align-items: center; gap: 6px; }
 /* Choose X Junk on battle prep: tool cards, with the tile on its own colour. */
 .junk-card .tile-icon { display: inline-flex; border-radius: 6px; padding: 2px; }
 .junk-card.locked { cursor: default; }

@@ -118,6 +118,8 @@ describe('UI smoke', () => {
     render(<App />);
     const mods = document.querySelector('.prep-enemy .fight-mods')!;
     expect(mods.textContent).toContain('Mountainous');
+    // Each modifier's icon comes before its name.
+    expect([...mods.querySelectorAll('.fight-mod')].map((m) => m.firstElementChild?.getAttribute('src'))).toEqual(['/assets/modifiers/mountainous.svg', '/assets/modifiers/windy.svg']);
     expect(mods.textContent).toContain('Stone replaces Time in the junk options.');
     expect(mods.textContent).toContain('Windy');
     expect([...document.querySelectorAll('.junk-card')].map((b) => b.textContent)).toEqual(['Stone', 'Space']);
@@ -126,7 +128,10 @@ describe('UI smoke', () => {
     expect(useStore.getState().run!.lastJunk).toEqual(['stone', 'space']);
     // The battle shows its modifiers' names on the enemy panel (set here in case the engine doesn't copy them yet).
     act(() => { const r = useStore.getState().run!; useStore.setState({ run: { ...r, battle: { ...r.battle!, modifiers: ['mountainous', 'windy'] } } }); });
-    await waitFor(() => expect(document.querySelector('.enemy-panel .fight-mods.compact')?.textContent).toBe('MountainousWindy'));
+    // Compact: icons instead of names, each labelled with its name.
+    await waitFor(() => expect([...document.querySelectorAll('.enemy-panel .fight-mod-compact')].map((e) => e.getAttribute('aria-label'))).toEqual(['Mountainous', 'Windy']));
+    expect(document.querySelector('.enemy-panel .fight-mods.compact')?.textContent).toBe('');
+    expect(document.querySelectorAll('.enemy-panel .fight-mod-compact img')).toHaveLength(2);
   });
 
   it('the world map writes road modifiers beside their roads', async () => {
@@ -137,6 +142,8 @@ describe('UI smoke', () => {
     const withMods = useStore.getState().run!.map.roads.filter((r) => r.modifiers);
     expect(labels).toHaveLength(withMods.length);
     expect(labels.length).toBeGreaterThan(0);
+    // An icon before every modifier name.
+    expect(document.querySelectorAll('image.road-mod-icon')).toHaveLength(withMods.reduce((n, r) => n + r.modifiers!.length, 0));
   });
 
   it('battle prep preselects the tools used last battle', async () => {

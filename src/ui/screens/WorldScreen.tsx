@@ -119,7 +119,8 @@ const MOD_COLOR = '#ffd98a';
  * whichever side is further from the stops and their names.
  */
 function RoadModifiers({ map, road }: { map: WorldMap; road: Road }) {
-  const names = (road.modifiers ?? []).map((id) => content.fightModifiers[id]?.name ?? id);
+  const mods = (road.modifiers ?? []).map((id) => content.fightModifiers[id]).filter((m) => !!m);
+  const names = mods.map((m) => m.name);
   const mid = roadMidpoint(map, road);
   const gap = ROAD_TYPES.find((t) => t.id === road.type)!.width * 1.5 + 14;
   // Stops and the names drawn under them.
@@ -139,11 +140,25 @@ function RoadModifiers({ map, road }: { map: WorldMap; road: Road }) {
   const anchor = Math.abs(nx) < 0.5 ? 'middle' : nx > 0 ? 'start' : 'end';
   const h = names.length * MOD_FONT;
   const top = Math.abs(ny) < 0.5 ? y - h / 2 : ny > 0 ? y : y - h;
+  // Each line is the modifier's icon, then its name. The text keeps its anchor; the icon goes before it, placed from
+  // the name's estimated width (italic serif, about half the font size per letter).
+  const icon = MOD_FONT * 0.95;
+  const iconGap = MOD_FONT * 0.2;
+  const shift = anchor === 'start' ? icon + iconGap : anchor === 'middle' ? (icon + iconGap) / 2 : 0;
+  const iconX = (name: string) => {
+    const w = name.length * MOD_FONT * 0.5;
+    return anchor === 'start' ? x : anchor === 'middle' ? x + shift - w / 2 - iconGap - icon : x - w - iconGap - icon;
+  };
   return (
-    <text className="road-mods" x={x} y={top} textAnchor={anchor} fontSize={MOD_FONT} fontStyle="italic" fill={MOD_COLOR} stroke="#000" strokeWidth={6}
-      paintOrder="stroke" fontFamily="SpellText, serif" style={{ pointerEvents: 'none' }} aria-label={`${names.join(', ')}`}>
-      {names.map((n, i) => <tspan key={i} x={x} dy={i === 0 ? MOD_FONT * 0.85 : MOD_FONT}>{n}</tspan>)}
-    </text>
+    <g className="road-mods-group" style={{ pointerEvents: 'none' }}>
+      {mods.map((m, i) => (
+        <image key={m.id} className="road-mod-icon" href={`/assets/${m.icon}`} x={iconX(m.name)} y={top + i * MOD_FONT + (MOD_FONT - icon) / 2} width={icon} height={icon} />
+      ))}
+      <text className="road-mods" x={x + shift} y={top} textAnchor={anchor} fontSize={MOD_FONT} fontStyle="italic" fill={MOD_COLOR} stroke="#000" strokeWidth={6}
+        paintOrder="stroke" fontFamily="SpellText, serif" aria-label={`${names.join(', ')}`}>
+        {names.map((n, i) => <tspan key={i} x={x + shift} dy={i === 0 ? MOD_FONT * 0.85 : MOD_FONT}>{n}</tspan>)}
+      </text>
+    </g>
   );
 }
 

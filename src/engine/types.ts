@@ -154,6 +154,8 @@ export interface FightModifierDef {
   id: string;
   name: string;
   description: string;
+  /** A small icon shown before its name (map, fight panels), and instead of it where space is tight. */
+  icon: string;
   /**
    * How good or bad it makes the fight for you: positive helps, negative hurts (a -10 fight is far worse than a 0).
    * Not used by the game yet.
