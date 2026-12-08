@@ -179,7 +179,7 @@ export function EffectText({ description, rows }: { description: string; rows: A
   );
 }
 
-/** The one tile popup layout: icon, name, HP and Speed, description, attribute lines, fruit. */
+/** The one tile popup layout: icon, name, HP and Speed, description, attribute lines, fruit, then tile modifiers. */
 export function TilePopup({ entry, depth }: { entry: { ref: TileRef; live?: Tile | null }; depth: number }) {
   const battle = useStore((s) => activeBattle(s));
   const player = useStore((s) => s.quick?.player ?? s.run?.player ?? null);
@@ -193,6 +193,17 @@ export function TilePopup({ entry, depth }: { entry: { ref: TileRef; live?: Tile
           <h2>{d.name} <span className="dim" style={{ fontSize: 14 }}>HP {d.hp}/{d.maxHp} · Speed: {d.speed}</span></h2>
           <EffectText description={d.description} rows={d.attrs} />
           {d.fruits.length > 0 && <div className="dim">{d.fruits.map(([f, n]) => `${content.fruits[f].name}${n > 1 ? ` ×${n}` : ''} (${content.fruits[f].keyword})`).join(', ')}</div>}
+          {d.modifiers && (
+            <div>
+              <h3>Modifiers</h3>
+              {d.modifiers.map((m, i) => (
+                <div key={i}>
+                  <b>{m.name}</b>
+                  <EffectText description={m.description} rows={m.rows} />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
       <div className="actions">

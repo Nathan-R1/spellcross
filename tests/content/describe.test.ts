@@ -50,3 +50,25 @@ describe('statuses in tile text', () => {
     expect(describeTile({ kind: 'junk', id: 'time' }).attrs).toContainEqual({ depth: 2, label: 'Dmg', parts: ['1/3 tiles (rounded up)'] });
   });
 });
+
+describe('tile modifiers in the popup', () => {
+  it('a live tile with mods ends with its Modifiers: name, then its lines', () => {
+    const live = { uid: 1, kind: 'junk', id: 'space', hp: 1, maxHp: 1, mods: ['temporary'] } as Tile;
+    const d = describeTile({ kind: 'junk', id: 'space' }, {}, live);
+    expect(d.modifiers).toEqual([{ name: 'Temporary', description: '', rows: [
+      { depth: 0, label: 'End of turn', parts: [] },
+      { depth: 1, parts: ['Remove self'] },
+    ] }]);
+    const enemy = { uid: 2, kind: 'enemy', id: 'worry', hp: 2, maxHp: 2, mods: ['unhealthy'] } as Tile;
+    const e = describeTile({ kind: 'enemy', id: 'worry' }, {}, enemy);
+    expect(e.hp).toBe(2);
+    expect(e.modifiers).toEqual([{ name: 'Unhealthy', description: '', rows: [{ depth: 0, parts: ['+1 HP'] }] }]);
+  });
+
+  it('a tile without mods has no Modifiers section and is described exactly as before', () => {
+    const live = { uid: 1, kind: 'junk', id: 'space', hp: 1, maxHp: 1 } as Tile;
+    const d = describeTile({ kind: 'junk', id: 'space' }, {}, live);
+    expect('modifiers' in d).toBe(false);
+    expect(d).toEqual(describeTile({ kind: 'junk', id: 'space' }));
+  });
+});

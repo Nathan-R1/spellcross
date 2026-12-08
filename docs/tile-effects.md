@@ -107,6 +107,15 @@ All On activate effects resolve together at the end of the enemy turn:
 3. All Creates then apply in reading order of their cells. A random junk tile is drawn from the junk in play.
 4. Other On activate effects (Attacks, Gains) then apply in the order the tiles were visited.
 
+### 3.4 Tile modifiers
+
+A board tile can carry **tile modifiers** (`Tile.mods`), given to it when it's made by the fight's modifiers
+([modifiers.md](modifiers.md)). A tile modifier is more triggers and stats in the same vocabulary: its triggers run
+**as if they were the tile's own, after them**, trigger by trigger (`tileTriggers` in `combat.ts` is the one place
+that merges them), and its **HP bonus** adds to the tile's HP and max HP when it's made. Windy's **Temporary** is
+End of turn: Remove self; Relentless's **Unhealthy** is +1 HP. Set formed isn't merged (it runs per set, from the
+tool's or junk's own definition). The tile's popup lists its modifiers at the very bottom.
+
 ## 4. Text
 
 All player-facing text is **generated from the data** (`src/content/describe.ts`, one renderer per effect type),
@@ -141,6 +150,8 @@ Tiles and statuses show as **icons** in text: `[Space]` is a tile icon, `[Block]
 status (Moves, Courage) stays a word. An Apply reads `Apply: [Locked]` or `Apply: +2 [Strengthen]`.
 
 A board tile's popup starts with its statuses, when it has any: `Status: [Locked] +2 [Strengthen]`.
+It ends with its tile modifiers, when it has any: a **Modifiers** heading, then each one's name and its lines
+(`+1 HP`, `End of turn: Remove self`) and description.
 
 Every icon opens its popup (tap or hold): a tile's popup, or a status's (icon, name, your amount, what it does). The
 status chips on your panel (Block, Critical, Foresight, Momentum) open the same popup. Popups stack with Back, so references

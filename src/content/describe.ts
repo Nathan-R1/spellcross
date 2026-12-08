@@ -183,6 +183,25 @@ export interface TileDescription {
   attrs: AttrRow[];
   /** Tools: fruit on this instance, with counts. */
   fruits: [FruitId, number][];
+  /** A live tile's tile modifiers (Temporary, Unhealthy), shown at the bottom of the popup. Absent when it has none. */
+  modifiers?: ModifierDescription[];
+}
+
+/** One tile modifier on a live tile: its name, then its lines (its triggers, "+1 HP") and description. */
+export interface ModifierDescription {
+  name: string;
+  description: string;
+  rows: AttrRow[];
+}
+
+/** A tile modifier's lines: "+N HP" for an HP bonus, then its triggers in the usual trigger/effect rows. */
+export function describeTileModifier(id: string): ModifierDescription {
+  const m = content.tileModifiers[id];
+  if (!m) return { name: id, description: '', rows: [] };
+  const rows: AttrRow[] = [];
+  if (m.hpBonus) rows.push({ depth: 0, parts: [`+${m.hpBonus} HP`] });
+  rows.push(...triggerRows(m.triggers ?? {}));
+  return { name: m.name, description: m.description, rows };
 }
 
 /** The tile behind a board cell, as a TileRef (board tool tiles store the tool's uid). */
@@ -213,7 +232,9 @@ function statusRows(live: Tile | null | undefined, ctx: TileCtx): AttrRow[] {
 /** Describe any tile. `live` is the actual tile on the board, for its current HP and statuses. */
 export function describeTile(ref: TileRef, ctx: TileCtx = {}, live?: Tile | null): TileDescription {
   const d = describeTileDef(ref, ctx, live);
-  return { ...d, attrs: [...statusRows(live, ctx), ...d.attrs] };
+  const out: TileDescription = { ...d, attrs: [...statusRows(live, ctx), ...d.attrs] };
+  if (live?.mods?.length) out.modifiers = live.mods.map(describeTileModifier);
+  return out;
 }
 
 function describeTileDef(ref: TileRef, ctx: TileCtx, live?: Tile | null): TileDescription {
