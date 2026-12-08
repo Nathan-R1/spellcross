@@ -179,7 +179,7 @@ describe('UI smoke', () => {
     // Enemy tiles: Speed in the header, then Each step / On activate / At bottom. Depression's On activate links to itself.
     act(() => openTile({ kind: 'enemy', id: 'depression' }));
     await waitFor(() => expect(title()).toMatch(/^Depression/));
-    expect(document.querySelector('.tile-popup')?.textContent).toMatch(/HP 3\/3 · Speed: 0.*On activate:\s*Attack\s*Targets: 1 random adjacent tool, junk or blessing\s*Dmg: 1\s*On destroy: Create\s*At bottom:\s*Attack\s*Targets: You\s*Dmg: 1/);
+    expect(document.querySelector('.tile-popup')?.textContent).toMatch(/HP 2\/2 · Speed: 0.*On activate:\s*Attack\s*Targets: 1 random adjacent tool, junk or blessing\s*Dmg: 1\s*On destroy: Create\s*At bottom:\s*Attack\s*Targets: You\s*Dmg: 1/);
     expect(document.querySelector('.tile-popup')?.textContent).not.toMatch(/Each step|Move:/);
     tap(screen.getByLabelText('Depression: hold for details'));
     await waitFor(() => expect(screen.getAllByText('Back')).toHaveLength(1));

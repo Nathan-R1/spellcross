@@ -28,7 +28,7 @@ export const enemyTiles: Record<string, EnemyTileDef> = {
     },
   },
   depression: {
-    id: 'depression', name: 'Depression', icon: 'tools/dud/depression.png', color: '#3b4a5c', hp: 3, speed: 0, actsAboveBoard: true,
+    id: 'depression', name: 'Depression', icon: 'tools/dud/depression.png', color: '#3b4a5c', hp: 2, speed: 0, actsAboveBoard: true,
     description: 'Acts above the board: in the 8 rows above the board it spreads too, and from the lowest of them onto the board.',
     triggers: {
       // 1 damage to a random neighbour; if it breaks, Depression takes its place (Stones, 3 HP, take three hits).

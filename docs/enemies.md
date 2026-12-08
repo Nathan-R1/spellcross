@@ -67,7 +67,7 @@ Claims and clashes for On activate are in [tile-effects § 3.3](tile-effects.md#
 
 | | |
 |---|---|
-| HP | 3 |
+| HP | 2 (3 until 2026-12-08) |
 | Speed | 0: it never moves itself (but falls with gravity like any tile) |
 | Each step | (hidden) |
 | On activate | Attack **1 random adjacent tool, junk or blessing** for **1 damage**; if it breaks, **Depression takes its place** (On destroy: Create [Depression]). Tools, junk and Community (1 HP) turn in one hit; a Stone (3 HP) cracks and takes three hits to turn. Depressions act in reading order (top-left first) and each picks from its neighbours as they are then, so once a tile has turned, the next Depression can't pick it; two Depressions next to the same Stone can both hit it. Enemy tiles are never picked. A tile that turned this turn doesn't spread until next turn. Greed's junk is created first, so Depression can then hit that junk. **Acts above the board** (`actsAboveBoard`, said in its popup): see below |

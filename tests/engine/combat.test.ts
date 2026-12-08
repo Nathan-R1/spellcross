@@ -374,7 +374,7 @@ describe('Depression and All Quiet', () => {
         picked.add('stone');
       } else {
         expect(turned).toHaveLength(1);
-        expect(at(r.state, turned[0][0], turned[0][1])?.hp).toBe(3);
+        expect(at(r.state, turned[0][0], turned[0][1])?.hp).toBe(2);
         expect(r.events.some((e) => e.event.type === 'created')).toBe(true);
         picked.add(turned[0].join(','));
       }
@@ -427,7 +427,7 @@ describe('Depression and All Quiet', () => {
       const s = boxed();
       const before = enemyToCome(s, c);
       const r = endTurn(s, c);
-      expect(r.state.above?.[4][0]).toMatchObject({ kind: 'enemy', id: 'depression', hp: 3 });
+      expect(r.state.above?.[4][0]).toMatchObject({ kind: 'enemy', id: 'depression', hp: 2 });
       expect(r.state.genPos[4]).toBeGreaterThan(s.genPos[4]); // the generator moved past the tiles it generated
       expect(enemyToCome(r.state, c)).toBeGreaterThanOrEqual(before + 1);
       const view = r.events[r.events.length - 1].after;

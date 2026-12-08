@@ -124,7 +124,7 @@ Set formed:
 ```
 
 ```
-Depression                     HP 3/3 · Speed: 0
+Depression                     HP 2/2 · Speed: 0
 On activate:
   Attack
     Targets: 1 random adjacent tool, junk or blessing
