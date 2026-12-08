@@ -31,6 +31,7 @@ export interface QuickFight {
   enemyId: string | null;
   battle: BattleState | null;
   lastLoadout?: string[];
+  lastJunk?: string[];
   seed: number;
   result: null | { outcome: 'victory' | 'defeat'; gold: number; fruit: FruitId | null; fight?: FightSummary };
 }
@@ -65,7 +66,8 @@ interface Store {
   skipRecharges(): void;
   pickFruit(fruit: FruitId | null): void;
   pickLevelUp(toolUid: string | null): void;
-  startBattle(loadout: string[]): void;
+  /** Start the prepared battle with these tools and junk (the junk from run.junkOptions). */
+  startBattle(loadout: string[], junk: string[]): void;
   selectTile(p: Pos): void;
   /** Place the next group of pending placements (combat § 5). */
   confirmPlacement(targets: Pos[]): void;
@@ -79,7 +81,7 @@ interface Store {
   socket(toolUid: string, socket: number, fruitIndex: number): void;
   unsocket(toolUid: string, socket: number): void;
   upgrade(toolUid: string): void;
-  debugBattle(enemyId: string): void;
+  debugBattle(enemyId: string, modifiers?: string[]): void;
   debugEvent(eventId: string): void;
 }
 
@@ -180,20 +182,22 @@ export const useStore = create<Store>((set, get) => {
     pickFruit(fruit) { get().apply((r) => run.pickFruitOffer(r, fruit, content)); },
     pickLevelUp(uid) { get().apply((r) => run.pickLevelUp(r, uid, content)); },
 
-    startBattle(loadout) {
+    startBattle(loadout, junk) {
       const q = get().quick;
       if (q?.enemyId) {
         guard(() => {
           run.validateLoadout(q.player, loadout, content);
-          const { state } = createBattle({ player: q.player, enemyId: q.enemyId!, loadout, seed: forkSeed(q.seed, `quick:${q.enemyId}`) }, content);
-          set({ quick: { ...q, screen: 'battle', battle: state, lastLoadout: loadout }, playback: { ...emptyPlayback, view: snapshot(state, content) }, selection: null });
+          run.validateJunk(junk, run.junkOptions(content), content);
+          const setup = { player: q.player, enemyId: q.enemyId!, loadout, seed: forkSeed(q.seed, `quick:${q.enemyId}`), modifiers: [], junk };
+          const { state } = createBattle(setup, content);
+          set({ quick: { ...q, screen: 'battle', battle: state, lastLoadout: loadout, lastJunk: junk }, playback: { ...emptyPlayback, view: snapshot(state, content) }, selection: null });
         });
         return;
       }
       const r = get().run;
       if (!r) return;
       guard(() => {
-        const out = run.startBattle(r, loadout, content);
+        const out = run.startBattle(r, loadout, junk, content);
         setRun(out.run, { playback: { ...emptyPlayback, view: snapshot(out.run.battle!, content) }, selection: null });
       });
     },
@@ -245,7 +249,7 @@ export const useStore = create<Store>((set, get) => {
     socket(uid, socket, fruitIndex) { get().apply((r) => run.socketFruit(r, uid, socket, fruitIndex)); },
     unsocket(uid, socket) { get().apply((r) => run.unsocketFruit(r, uid, socket, content)); },
     upgrade(uid) { get().apply((r) => run.upgradeTool(r, uid, content)); },
-    debugBattle(id) { get().apply((r) => run.debugBattle(r, id, content)); },
+    debugBattle(id, modifiers) { get().apply((r) => run.debugBattle(r, id, content, modifiers)); },
     debugEvent(id) { get().apply((r) => run.debugEvent(r, id, content)); },
   };
 });

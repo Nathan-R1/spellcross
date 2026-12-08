@@ -26,6 +26,8 @@ function runWithRoad(type: RoadType): { r: RunState; to: number } {
   throw new Error(`no seed with a ${type} from Start`);
 }
 const loadoutOf = (r: RunState) => r.player.tools.slice(0, 3).map((t) => t.uid);
+/** The preselected junk for the prepared fight. */
+const junkOf = (r: RunState) => run.suggestedJunk(run.junkOptions(c, r.prep?.modifiers), undefined, c);
 /** Turn every enemy tile into Space and end the turn: the board has no enemy tiles, so it's won. */
 function clearEnemies(b: BattleState): BattleState {
   const battle = structuredClone(b);
@@ -34,7 +36,7 @@ function clearEnemies(b: BattleState): BattleState {
   return battle;
 }
 function winBattle(r: RunState): RunState {
-  let { run: s } = run.startBattle(r, loadoutOf(r), c);
+  let { run: s } = run.startBattle(r, loadoutOf(r), junkOf(r), c);
   s = { ...s, battle: endTurn(clearEnemies(s.battle!), c).state };
   expect(s.battle!.outcome).toBe('victory');
   return run.finishBattle(s, c);
@@ -135,10 +137,10 @@ describe('battles in the run', () => {
   it('startBattle needs exactly 3 distinct owned tools', () => {
     const p = prep();
     const uids = p.player.tools.map((s) => s.uid);
-    expect(() => run.startBattle(p, uids.slice(0, 2), c)).toThrow();
-    expect(() => run.startBattle(p, [uids[0], uids[0], uids[1]], c)).toThrow();
-    expect(() => run.startBattle(p, [uids[0], uids[1], 'nope'], c)).toThrow();
-    const started = run.startBattle(p, [uids[4], uids[1], uids[2]], c).run;
+    expect(() => run.startBattle(p, uids.slice(0, 2), junkOf(p), c)).toThrow();
+    expect(() => run.startBattle(p, [uids[0], uids[0], uids[1]], junkOf(p), c)).toThrow();
+    expect(() => run.startBattle(p, [uids[0], uids[1], 'nope'], junkOf(p), c)).toThrow();
+    const started = run.startBattle(p, [uids[4], uids[1], uids[2]], junkOf(p), c).run;
     expect(started.screen).toBe('battle');
     expect(Object.keys(started.battle!.tools).sort()).toEqual([uids[1], uids[2], uids[4]].sort());
   });
@@ -159,7 +161,7 @@ describe('battles in the run', () => {
 
   it('defeat ends the run', () => {
     const p = prep();
-    let { run: s } = run.startBattle(p, loadoutOf(p), c);
+    let { run: s } = run.startBattle(p, loadoutOf(p), junkOf(p), c);
     const battle = structuredClone(s.battle!);
     battle.player.hp = 1;
     battle.board.cells[63] = { uid: 9999, kind: 'enemy', id: 'worry', hp: 1, maxHp: 1 };
@@ -179,7 +181,7 @@ describe('battles in the run', () => {
 
   it('Courage and ability uses carry back to the run', () => {
     const p = { ...prep(), player: { ...prep().player, abilities: [{ id: 'stand_firm', uses: 3 }] } };
-    let { run: s } = run.startBattle(p, loadoutOf(p), c);
+    let { run: s } = run.startBattle(p, loadoutOf(p), junkOf(p), c);
     const battle = clearEnemies(s.battle!);
     battle.player.hp = 13;
     battle.player.abilities[0].uses = 1;
@@ -459,7 +461,7 @@ describe('remembered loadout', () => {
     const r = pastTraveller();
     expect(run.suggestedLoadout(r.player, r.lastLoadout, 3)).toEqual(['t1', 't2', 't3']); // first battle: first three tools
     const prepped = { ...r, screen: 'prep' as const, prep: { enemyId: 'harder_choices', source: 'debug' as const } };
-    const { run: inBattle } = run.startBattle(prepped, ['t5', 't2', 't4'], c);
+    const { run: inBattle } = run.startBattle(prepped, ['t5', 't2', 't4'], junkOf(prepped), c);
     expect(inBattle.lastLoadout).toEqual(['t5', 't2', 't4']);
     expect(run.suggestedLoadout(inBattle.player, inBattle.lastLoadout, 3)).toEqual(['t5', 't2', 't4']);
     // A tool no longer owned is dropped and the gap is filled in list order.
