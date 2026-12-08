@@ -8,6 +8,7 @@ import { enemyTileSpeed, incomingHits, isLocked, turnEndFiring, pendingGroupSize
 import type { BattleState, Placement, Pos, Tile, TimedEvent, ViewSnapshot } from '../../engine/types';
 import { activeBattle, useStore } from '../../state/store';
 import { AbilityBar, Asset, HpBar, Modal, openStatus, openTile, Parts, TileIcon, TopBar, useLongPress, toolTint, WinConditions } from '../components/common';
+import { FightModifiers } from '../components/FightModifiers';
 import { describeTile, placementStats, tileRef } from '../../content/describe';
 import { PatternGrid } from '../components/EnemyPattern';
 import { useUiScale } from '../scale';
@@ -175,6 +176,7 @@ export function BattleScreen() {
             <div className="panel enemy-panel" role="button" aria-label={`${enemy.name}: hold for details`} {...enemyPress}>
               <b>{enemy.name}</b>
               <WinConditions enemyId={battle.enemyId} />
+              <FightModifiers ids={battle.modifiers} compact />
               <PatternGrid rows={upcomingGrid(content, battle.enemyId, view.genPos, 8, view.above)} cell={Math.max(6, Math.round(Math.min(tile / 4, 11 * s)))} label="Coming next" />
               <div className="enemy-counts">On board <b>{view.enemyOnBoard}</b> · To come <b>{view.enemyToCome}</b></div>
               <div className="dim enemy-hint">(hold for info)</div>
@@ -182,7 +184,7 @@ export function BattleScreen() {
           </div>
         </div>
       </div>
-      {enemyInfo && <EnemyInfo enemyId={battle.enemyId} view={view} onClose={() => setEnemyInfo(false)} />}
+      {enemyInfo && <EnemyInfo enemyId={battle.enemyId} view={view} modifiers={battle.modifiers} onClose={() => setEnemyInfo(false)} />}
       {battle.outcome && !busy && (
         <div className="modal-back" style={{ background: 'rgba(0,0,0,0.4)' }}>
           <h1 className="title outcome-title">{battle.outcome === 'victory' ? 'Victory!' : 'Defeated'}</h1>
@@ -342,7 +344,7 @@ function shade(hex: string) {
  * Enemy popup: the picture of what's coming, then each enemy tile type as its icon with how many are left
  * (on the board + still to come) out of the total. Hold or tap an icon for that tile's description.
  */
-export function EnemyInfo({ enemyId, view, onClose }: { enemyId: string; view: ViewSnapshot; onClose: () => void }) {
+export function EnemyInfo({ enemyId, view, modifiers, onClose }: { enemyId: string; view: ViewSnapshot; modifiers?: string[]; onClose: () => void }) {
   const def = content.enemies[enemyId];
   const width = content.config.board.width;
   const total = new Map<string, number>();
@@ -373,6 +375,7 @@ export function EnemyInfo({ enemyId, view, onClose }: { enemyId: string; view: V
               <EnemyTileCount key={id} id={id} left={onBoard(id) + (toCome.get(id) ?? 0)} total={n} />
             ))}
           </div>
+          <FightModifiers ids={modifiers} />
         </div>
       </div>
       <div className="actions"><button className="btn" onClick={onClose}>OK</button></div>

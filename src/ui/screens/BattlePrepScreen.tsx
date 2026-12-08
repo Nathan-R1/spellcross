@@ -1,14 +1,16 @@
-// Battle preparation (combat § 2.1): see the enemy and choose 3 of your tools. Used by runs and quick fights.
+// Battle preparation (combat § 2.1): see the enemy and its fight modifiers, choose 3 of your tools and the junk.
+// Used by runs and quick fights.
 
 import { useState } from 'react';
 import { content } from '../../content';
 import { PILLAR_NAME, ROLE_NAME } from '../../content/tools';
-import { suggestedLoadout } from '../../engine/run';
-import type { ToolInstance } from '../../engine/types';
+import { junkCount, junkOptions, suggestedJunk, suggestedLoadout } from '../../engine/run';
+import type { TileRef, ToolInstance } from '../../engine/types';
 import { useStore } from '../../state/store';
-import { AbilityBar, Asset, EffectText, FruitIcon, Modal, PlayerStats, TopBar, useLongPress, toolTint, WinConditions } from '../components/common';
+import { AbilityBar, Asset, EffectText, FruitIcon, Modal, openTile, PlayerStats, tileBackground, TopBar, useLongPress, toolTint, WinConditions } from '../components/common';
 import { describeTile } from '../../content/describe';
 import { EnemyPatternPreview, EnemyTileTotals } from '../components/EnemyPattern';
+import { FightModifiers } from '../components/FightModifiers';
 import { useUiScale } from '../scale';
 
 export function BattlePrepScreen() {
@@ -23,11 +25,24 @@ export function BattlePrepScreen() {
   const [loadout, setLoadout] = useState<string[]>(() => suggestedLoadout(player, quick?.lastLoadout ?? run?.lastLoadout, size));
   const [info, setInfo] = useState<ToolInstance | null>(null);
   const enemy = content.enemies[enemyId];
+  const modifiers = quick ? undefined : run?.prep?.modifiers;
+  const options = junkOptions(content, modifiers);
+  const junkSize = junkCount(content, options);
+  // With no more options than slots, all are taken and the choice is locked.
+  const junkLocked = options.length <= junkSize;
+  const [junk, setJunk] = useState<string[]>(() => suggestedJunk(options, quick?.lastJunk ?? run?.lastJunk, content));
 
   const toggle = (uid: string) => {
     if (loadout.includes(uid)) setLoadout(loadout.filter((u) => u !== uid));
     else if (loadout.length < size) setLoadout([...loadout, uid]);
   };
+  const toggleJunk = (id: string) => {
+    if (junkLocked) return;
+    if (junk.includes(id)) setJunk(junk.filter((j) => j !== id));
+    else if (junk.length < junkSize) setJunk([...junk, id]);
+  };
+  // Keep the options' order, whatever order they were tapped in.
+  const chosenJunk = options.filter((j) => junk.includes(j));
 
   return (
     <div className="screen">
@@ -46,6 +61,7 @@ export function BattlePrepScreen() {
           <WinConditions enemyId={enemyId} />
           <EnemyPatternPreview enemyId={enemyId} cell={Math.round(9 * s)} />
           <EnemyTileTotals enemyId={enemyId} size={Math.round(30 * s)} />
+          <FightModifiers ids={modifiers} />
         </div>
         <div className="panel prep-col">
           <b className="prep-heading">Choose {size} tools ({loadout.length}/{size}). Hold one for details.</b>
@@ -54,8 +70,17 @@ export function BattlePrepScreen() {
               <ToolCard key={t.uid} tool={t} selected={loadout.includes(t.uid)} onTap={() => toggle(t.uid)} onLong={() => setInfo(t)} />
             ))}
           </div>
+          <b className="prep-heading">
+            Choose {junkSize} Junk ({chosenJunk.length}/{junkSize}).{' '}
+            {junkLocked ? <span className="dim junk-locked">No other options.</span> : 'Hold one for details.'}
+          </b>
+          <div className="tool-grid junk-grid">
+            {options.map((id) => (
+              <JunkCard key={id} id={id} selected={chosenJunk.includes(id)} locked={junkLocked} onTap={() => toggleJunk(id)} />
+            ))}
+          </div>
         </div>
-        <button className="btn primary big" disabled={loadout.length !== size} onClick={() => startBattle(loadout)}>FIGHT!</button>
+        <button className="btn primary big" disabled={loadout.length !== size || chosenJunk.length !== junkSize} onClick={() => startBattle(loadout, chosenJunk)}>FIGHT!</button>
       </div>
       {info && <ToolInfo tool={info} onClose={() => setInfo(null)} />}
     </div>
@@ -73,6 +98,25 @@ export function ToolCard({ tool, selected, onTap, onLong }: { tool: ToolInstance
       <span>{def.name}</span>
       <span className="dim pillar">{PILLAR_NAME[tool.pillar]}</span>
       <span className="fruit-row">{tool.sockets.map((f, i) => (f ? <FruitIcon key={i} fruit={f} size={Math.round(14 * s)} /> : <i key={i} className="socket" />))}</span>
+    </button>
+  );
+}
+
+/** A junk option's tile: a junk id, or a blessing id (Mountainous: Stone). */
+const junkRef = (id: string): TileRef => (content.junk[id] ? { kind: 'junk', id } : { kind: 'blessing', id });
+
+function JunkCard({ id, selected, locked, onTap }: { id: string; selected: boolean; locked: boolean; onTap: () => void }) {
+  const ref = junkRef(id);
+  const def = ref.kind === 'junk' ? content.junk[id] : content.blessings[id];
+  const press = useLongPress(onTap, () => openTile(ref));
+  const s = useUiScale();
+  return (
+    <button className={`tool-card junk-card ${selected ? 'selected' : ''} ${locked ? 'locked' : ''}`} aria-pressed={selected} aria-disabled={locked || undefined}
+      aria-label={`${def?.name ?? id}: hold for details`} {...press}>
+      <span className="tile-icon" style={{ background: tileBackground(ref.kind, def?.color ?? '#555') }}>
+        <Asset path={def?.icon} frame={def?.frame} alt={def?.name ?? id} size={Math.round(30 * s)} color="transparent" />
+      </span>
+      <span>{def?.name ?? id}</span>
     </button>
   );
 }

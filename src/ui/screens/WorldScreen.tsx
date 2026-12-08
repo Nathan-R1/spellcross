@@ -3,7 +3,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { terrainFor } from '../../engine/run';
-import { neighbours, roadPath, ROAD_TYPES, STOP_TYPES, stopRow, type Stop, type TerrainFeature, type WorldMap } from '../../engine/world';
+import { content } from '../../content';
+import { neighbours, roadMidpoint, roadPath, ROAD_TYPES, STOP_TYPES, stopRow, type Road, type Stop, type TerrainFeature, type WorldMap } from '../../engine/world';
 import { useStore } from '../../state/store';
 import { AbilityBar, Asset, PlayerStats, TopBar } from '../components/common';
 
@@ -97,6 +98,7 @@ export function WorldScreen() {
               </g>
             );
           })}
+          {map.roads.map((r) => r.modifiers?.length ? <RoadModifiers key={`m${r.id}`} map={map} road={r} /> : null)}
           {travelRoad && <path ref={pathRef} d={roadPath(map, travelRoad, travel!.from)} fill="none" stroke="none" />}
           {map.stops.map((s) => (
             <StopNode key={s.id} stop={s} reachable={reachable.has(s.id)} current={s.id === run.currentStopId && !travel} onTap={() => reachable.has(s.id) && travelTo(s.id)} />
@@ -106,6 +108,42 @@ export function WorldScreen() {
       </div>
       <Legend open={legend} />
     </div>
+  );
+}
+
+const MOD_FONT = 30;
+const MOD_COLOR = '#ffd98a';
+
+/**
+ * A road's fight modifier names, one per line, beside the middle of the road: on the outside of its bend, or on
+ * whichever side is further from the stops and their names.
+ */
+function RoadModifiers({ map, road }: { map: WorldMap; road: Road }) {
+  const names = (road.modifiers ?? []).map((id) => content.fightModifiers[id]?.name ?? id);
+  const mid = roadMidpoint(map, road);
+  const gap = ROAD_TYPES.find((t) => t.id === road.type)!.width * 1.5 + 14;
+  // Stops and the names drawn under them.
+  const avoid = map.stops.flatMap((s) => [{ x: s.x, y: s.y }, { x: s.x, y: s.y + stopRow(s.type).radius + 30 }]);
+  const clearance = (side: number) => {
+    const x = mid.x + mid.nx * gap * side;
+    const y = mid.y + mid.ny * gap * side;
+    return Math.min(...avoid.map((p) => Math.hypot(p.x - x, p.y - y)));
+  };
+  // The outside of the bend (side 1) unless the other side is clearly further from the stops.
+  const side = clearance(1) * 1.5 >= clearance(-1) ? 1 : -1;
+  const nx = mid.nx * side;
+  const ny = mid.ny * side;
+  const x = mid.x + nx * gap;
+  const y = mid.y + ny * gap;
+  // Grow away from the road: anchor on the near edge.
+  const anchor = Math.abs(nx) < 0.5 ? 'middle' : nx > 0 ? 'start' : 'end';
+  const h = names.length * MOD_FONT;
+  const top = Math.abs(ny) < 0.5 ? y - h / 2 : ny > 0 ? y : y - h;
+  return (
+    <text className="road-mods" x={x} y={top} textAnchor={anchor} fontSize={MOD_FONT} fontStyle="italic" fill={MOD_COLOR} stroke="#000" strokeWidth={6}
+      paintOrder="stroke" fontFamily="SpellText, serif" style={{ pointerEvents: 'none' }} aria-label={`${names.join(', ')}`}>
+      {names.map((n, i) => <tspan key={i} x={x} dy={i === 0 ? MOD_FONT * 0.85 : MOD_FONT}>{n}</tspan>)}
+    </text>
   );
 }
 
@@ -204,6 +242,10 @@ function Legend({ open }: { open: boolean }) {
           <span><b>{r.name}</b> <span className="dim">{r.desc}{r.id === 'road' ? ': battle on the way' : r.id === 'trail' ? ': elite battle on the way' : ''}</span></span>
         </div>
       ))}
+      <div className="item">
+        <svg width="40" height="14"><text x="20" y="11" textAnchor="middle" fontSize="11" fontStyle="italic" fill={MOD_COLOR} stroke="#000" strokeWidth="3" paintOrder="stroke">Windy</text></svg>
+        <span><b>Fight modifiers</b> <span className="dim">written beside a Road or Trail change its battle</span></span>
+      </div>
       <h3 style={{ margin: '10px 0 6px' }}>Stops</h3>
       {STOP_TYPES.filter((s) => s.id !== 'start').map((s) => (
         <div key={s.id} className="item">

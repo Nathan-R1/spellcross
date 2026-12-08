@@ -76,7 +76,21 @@ Main menu ─New run─▶ Map (Start: Traveller event) ─travel─▶ … ─a
   the run starts and saved. Spellford's generation constants (radii, widths, jitter) port unchanged.
 - **Display:** the map fits the height below the top bar and scrolls horizontally with an eased drag.
   Only connected stops are tappable, and each stop has a hit area of at least 44px.
-- **Legend** panel (top bar) explains the road and stop types.
+- **Legend** panel (top bar) explains the road and stop types, and the fight modifier labels.
+
+### 3.1 Road modifiers
+
+- When the map is made, each **Road** and **Trail** can get **fight modifiers** (`content.fightModifiers`:
+  Mountainous, Windy, Relentless). **Highways** get none.
+- Chances are cumulative, from `config.roadModifierChance` *(tune)*: roll for 1, then 2, then 3, stopping at
+  the first failure. **Road** 50% / 25% / 5%; **Trail** 100% / 50% / 25% (a Trail always has at least one).
+  Each modifier on a road is a different one.
+- They're rolled from their **own RNG stream** (forked from the map seed), after the minimum-count pass, so a
+  seed gives the same stops, roads, types and curves as before modifiers existed. Saved on the road
+  (`Road.modifiers`; old saves have none).
+- Shown as small italic names beside the middle of the road, on the side clear of the stops and their names.
+- The road's battle takes its modifiers (§5). Any fight can take any modifier; events, the boss and the quick
+  fight currently take none (debug battles can be given some).
 
 ## 4. Events — TBD
 
@@ -132,9 +146,18 @@ under their Spellford names (Salesman, Wandering Warlock, Alchemist), and the cu
 
 ## 5. Battle preparation
 
-Before every battle you **choose 3 of your tools** ([combat § 2.1](combat.md#21-choosing-tools)). The enemy and
-its setup description are shown on the same screen. The tile pool is those 3 tools plus the junk tiles Time and
-Space.
+Before every battle you **choose 3 of your tools** ([combat § 2.1](combat.md#21-choosing-tools)) and **choose
+the junk** (below). The enemy and its setup description are shown on the same screen, with the fight's modifiers
+(name and description) under them. The tile pool is those 3 tools plus the chosen junk.
+
+- **Choose X Junk**, under the tools: X is `config.junkSlots` (2), or fewer if there are fewer options.
+  - The options are the union, in order, of the `junk` lists of the fight's modifiers that have one; with none,
+    `config.junk` (**Time and Space**). **Mountainous** gives **Space and Stone**. An option can be a junk or a
+    blessing (Stone).
+  - When there are no more options than slots, all are taken and locked ("No other options"). With more, they
+    toggle like tools; the last battle's choice (or else the first X) is preselected.
+  - Hold an option for its tile popup. **FIGHT!** needs both the tools and the junk complete.
+- The battle shows its modifiers' names on the enemy panel, and in full in the enemy popup.
 
 ## 6. Battle
 

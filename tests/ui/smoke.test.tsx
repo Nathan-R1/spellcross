@@ -95,6 +95,50 @@ describe('UI smoke', () => {
     await waitFor(() => expect((screen.getByText('FIGHT!') as HTMLButtonElement).disabled).toBe(false));
   });
 
+  it('battle prep: Choose 2 Junk shows Time and Space, locked, and FIGHT passes them', async () => {
+    toPrep();
+    render(<App />);
+    const heading = [...document.querySelectorAll('.prep-heading')].map((e) => e.textContent).find((t) => t?.startsWith('Choose 2 Junk'));
+    expect(heading).toBe('Choose 2 Junk (2/2). No other options.');
+    const cards = [...document.querySelectorAll('.junk-card')] as HTMLButtonElement[];
+    expect(cards.map((b) => b.textContent)).toEqual(['Time', 'Space']);
+    for (const b of cards) expect(b.getAttribute('aria-pressed')).toBe('true');
+    tap(cards[0]); // locked: tapping does nothing
+    await waitFor(() => expect(cards[0].getAttribute('aria-pressed')).toBe('true'));
+    expect(document.querySelector('.prep-enemy .fight-mods')).toBeNull();
+    fireEvent.click(screen.getByText('FIGHT!'));
+    await waitFor(() => screen.getByText('End Turn 1'));
+    expect(useStore.getState().run!.lastJunk).toEqual(['time', 'space']);
+  });
+
+  it('battle prep with a fight modifier: shown on the info panel, and Mountainous junk is Space and Stone', async () => {
+    act(() => useStore.getState().newRun(42));
+    act(() => useStore.getState().chooseOption(0));
+    act(() => useStore.getState().debugBattle('harder_choices', ['mountainous', 'windy']));
+    render(<App />);
+    const mods = document.querySelector('.prep-enemy .fight-mods')!;
+    expect(mods.textContent).toContain('Mountainous');
+    expect(mods.textContent).toContain('Junk is Space and Stone, with no other options.');
+    expect(mods.textContent).toContain('Windy');
+    expect([...document.querySelectorAll('.junk-card')].map((b) => b.textContent)).toEqual(['Space', 'Stone']);
+    fireEvent.click(screen.getByText('FIGHT!'));
+    await waitFor(() => screen.getByText('End Turn 1'));
+    expect(useStore.getState().run!.lastJunk).toEqual(['space', 'stone']);
+    // The battle shows its modifiers' names on the enemy panel (set here in case the engine doesn't copy them yet).
+    act(() => { const r = useStore.getState().run!; useStore.setState({ run: { ...r, battle: { ...r.battle!, modifiers: ['mountainous', 'windy'] } } }); });
+    await waitFor(() => expect(document.querySelector('.enemy-panel .fight-mods.compact')?.textContent).toBe('MountainousWindy'));
+  });
+
+  it('the world map writes road modifiers beside their roads', async () => {
+    act(() => useStore.getState().newRun(42));
+    act(() => useStore.getState().chooseOption(0));
+    render(<App />);
+    const labels = [...document.querySelectorAll('text.road-mods')];
+    const withMods = useStore.getState().run!.map.roads.filter((r) => r.modifiers);
+    expect(labels).toHaveLength(withMods.length);
+    expect(labels.length).toBeGreaterThan(0);
+  });
+
   it('battle prep preselects the tools used last battle', async () => {
     toPrep();
     act(() => useStore.getState().apply((r) => ({ ...r, lastLoadout: ['t3', 't4', 't5'] })));
@@ -132,7 +176,7 @@ describe('UI smoke', () => {
 
   it('a Prayer set asks where to deal damage: tap a tile, then Continue', async () => {
     toPrep();
-    act(() => useStore.getState().startBattle(['t1', 't2', 't3']));
+    act(() => useStore.getState().startBattle(['t1', 't2', 't3'], ['time', 'space']));
     // Rig the bottom row so swapping columns 2 and 3 makes a Prayer set.
     act(() => {
       const r = useStore.getState().run!;
@@ -190,7 +234,7 @@ describe('UI smoke', () => {
 
   it('continue run restores a mid-battle save', async () => {
     toPrep();
-    act(() => useStore.getState().startBattle(['t1', 't2', 't3']));
+    act(() => useStore.getState().startBattle(['t1', 't2', 't3'], ['time', 'space']));
     useStore.setState({ run: null });
     act(() => useStore.getState().continueRun());
     render(<App />);
