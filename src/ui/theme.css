@@ -191,7 +191,7 @@ h3 { font-size: calc(19px * var(--s)); }
 .battle-body { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px calc(5px + var(--safe-r)) calc(6px + var(--safe-b)) calc(5px + var(--safe-l)); min-height: 0; position: relative; }
 .battle-side { display: contents; }
 .battle-body.wide { flex-direction: row; align-items: stretch; justify-content: center; gap: 10px; padding-top: 6px; }
-.battle-body.wide > .board { align-self: center; }
+.battle-body.wide > .board-wrap { align-self: center; }
 .battle-body.wide .battle-side { display: flex; flex-direction: column; gap: 6px; flex: 0 1 460px; min-width: 260px; min-height: 0; overflow-y: auto; }
 /* Enough height (desktop, tablet): stack the two panels in the side column. Phone landscape keeps them side by side. */
 @media (min-height: 640px) {
@@ -199,6 +199,12 @@ h3 { font-size: calc(19px * var(--s)); }
   .battle-body.wide .player-panel, .battle-body.wide .enemy-panel { flex: 1 1 auto; }
 }
 .battle .log { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+/* The board, and while aiming a big shape the blank selector cells around it (not real cells, only for tapping). */
+.board-wrap { position: relative; flex: 0 0 auto; --aim: #ff3b30; }
+.board-wrap.aim-buff { --aim: #34c759; }
+.aim-selector { position: absolute; left: 0; top: 0; padding: 0; margin: 0; border: 1px dashed #5a3a1c; border-radius: 6px; background: #ffffff08; cursor: crosshair; box-sizing: border-box; }
+.aim-selector:hover { background: #ffffff18; }
+.aim-selector.ghost { border: 2px dashed var(--aim); background: color-mix(in srgb, var(--aim) 22%, transparent); }
 .board { position: relative; flex: 0 0 auto; background: #1a0f08; border: 3px solid #3a240f; border-radius: 6px; box-shadow: inset 0 0 14px #000; touch-action: none; }
 .tile { position: absolute; left: 0; top: 0; padding: 2px; transition: transform 220ms cubic-bezier(.3,.8,.4,1.1), opacity 200ms; }
 .tile > div { position: relative; width: 100%; height: 100%; border-radius: 6px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 -3px 0 rgba(0,0,0,0.35); }

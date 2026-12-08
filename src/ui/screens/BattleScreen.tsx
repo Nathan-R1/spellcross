@@ -93,12 +93,18 @@ export function BattleScreen() {
   const choosing = pending?.target.type === 'chooseTool' ? pending : null;
   const group = pending ? pendingGroupSize(battle) : 0;
   const targets = pending ? taps.map((t) => anchorFor(pending, t, orientation)) : [];
+  // Aiming a big shape: blank selector cells around the board, so its centre can go off the edge. The board shrinks
+  // to keep the same footprint; the margin goes once the placement is made.
+  const margin = pending && !choosing ? aimMargin(pending) : 0;
+  const boardTile = Math.floor((tile * content.config.board.width) / (content.config.board.width + 2 * margin));
   const preview = pending && targets.length ? previewPlacements(battle, targets, orientation) : null;
   const onTap = (x: number, y: number) => {
     if (busy) return;
     if (battle.phase === 'placing') {
       if (choosing) return; // choose the tool in the instruction panel
       const tap = { x, y };
+      // An aim with no part on the board does nothing.
+      if (pending && !placementCells(battle, pending, anchorFor(pending, tap, orientation), orientation, true)) return;
       // Tapping a tile that's already chosen (or inside a chosen shape or line) unselects that choice.
       let hitIndex = -1;
       targets.forEach((t, i) => {
@@ -126,7 +132,8 @@ export function BattleScreen() {
   const danger = useMemo(() => (busy ? new Set<number>() : incomingHits(battle, content)), [battle, busy]);
 
   const board = (
-    <BoardView view={view} battle={battle} tile={tile} selection={selection} preview={preview} ghost={pending?.onDestroy ? describeTile(pending.onDestroy).icon : null} placing={!!pending && !choosing} buff={!!pending && pending.damage === 0 && pending.apply === 'strengthen'} applyMark={pending?.apply === 'locked' ? '🔒' : pending?.apply === 'strengthen' ? `+${pending.applyAmount ?? 1}` : ''} highlight={highlight} hurt={hurt} danger={danger}
+    <BoardView view={view} battle={battle} tile={boardTile} margin={margin}
+      offBoard={pending && !choosing ? targets.flatMap((t) => shapeCells(pending, t, orientation)) : []} selection={selection} preview={preview} ghost={pending?.onDestroy ? describeTile(pending.onDestroy).icon : null} placing={!!pending && !choosing} buff={!!pending && pending.damage === 0 && pending.apply === 'strengthen'} applyMark={pending?.apply === 'locked' ? '🔒' : pending?.apply === 'strengthen' ? `+${pending.applyAmount ?? 1}` : ''} highlight={highlight} hurt={hurt} danger={danger}
       onTap={onTap} onLong={(t) => openTile(tileRef(t, battle), t)} />
   );
 
@@ -228,6 +235,21 @@ function PlacingText({ p, n }: { p: Placement; n: number }) {
  * Where a placement goes for a tapped cell: shapes and lines are centred on it. Near an edge part of it hangs off the
  * board (only the cells on the board are hit); the tapped cell is always one of them.
  */
+/** Selector cells around the board while aiming: the shape's longest side less one (3 → 2 … 5 → 4), at most 4. */
+export function aimMargin(p: Placement): number {
+  const t = p.target;
+  const side = t.type === 'shape' ? Math.max(...t.cells.map((c) => c.x), ...t.cells.map((c) => c.y)) + 1 : t.type === 'line' ? t.length : 1;
+  return Math.min(4, Math.max(0, side - 1));
+}
+
+/** Every cell an aim covers, on the board or not (placementCells keeps only the ones on it). */
+function shapeCells(p: Placement, at: Pos, orientation: 'h' | 'v'): Pos[] {
+  const t = p.target;
+  if (t.type === 'shape') return t.cells.map((o) => ({ x: at.x + o.x, y: at.y + o.y }));
+  if (t.type === 'line') return Array.from({ length: t.length }, (_, i) => (orientation === 'h' ? { x: at.x + i, y: at.y } : { x: at.x, y: at.y + i }));
+  return [at];
+}
+
 export function anchorFor(p: Placement, tap: Pos, orientation: 'h' | 'v'): Pos {
   const t = p.target;
   if (t.type === 'shape') {
@@ -281,8 +303,10 @@ function PlacingBanner({ pending, group, chosen, orientation, onOrientation, onC
   );
 }
 
-function BoardView({ view, battle, tile, selection, preview, ghost, placing, buff, applyMark, highlight, hurt, danger, onTap, onLong }: {
-  view: ViewSnapshot; battle: BattleState; tile: number; selection: Pos | null; preview: ReturnType<typeof previewPlacements> | null; ghost: string | null;
+function BoardView({ view, battle, tile, margin, offBoard, selection, preview, ghost, placing, buff, applyMark, highlight, hurt, danger, onTap, onLong }: {
+  view: ViewSnapshot; battle: BattleState; tile: number;
+  /** Selector cells around the board while aiming a big shape (not real cells: only for tapping). */
+  margin: number; offBoard: Pos[]; selection: Pos | null; preview: ReturnType<typeof previewPlacements> | null; ghost: string | null;
   /** A buff (Anoint: Strengthen, no damage) aims in green; a debuff (damage, Locked) in red. */
   placing: boolean; buff: boolean; applyMark: string; highlight: Set<number>; hurt: Set<number>; danger: Set<number>;
   onTap: (x: number, y: number) => void; onLong: (t: Tile) => void;
@@ -295,8 +319,16 @@ function BoardView({ view, battle, tile, selection, preview, ghost, placing, buf
   const area = new Set((preview?.cells ?? []).map((p) => p.y * b.width + p.x));
   const edge = (x: number, y: number) => !(x >= 0 && y >= 0 && x < b.width && y < b.height && area.has(y * b.width + x));
   const line = '3px solid var(--aim)';
-  return (
-    <div className={`board ${placing ? 'placing-mode' : ''} ${preview ? 'has-aim' : ''} ${buff ? 'aim-buff' : ''}`} style={{ width: b.width * tile + 6, height: b.height * tile + 6 }} role="grid" aria-label="Tool board">
+  // The aimed cells beyond the board edge, shown faintly on the selector cells.
+  const ghosts = new Set(offBoard.filter((p) => p.x < 0 || p.y < 0 || p.x >= b.width || p.y >= b.height).map((p) => `${p.x},${p.y}`));
+  const selectors: Pos[] = [];
+  for (let y = -margin; y < b.height + margin; y++) for (let x = -margin; x < b.width + margin; x++) {
+    if (x < 0 || y < 0 || x >= b.width || y >= b.height) selectors.push({ x, y });
+  }
+  // Selector cells line up with the tiles: those sit inside the board's 3px border, then 3px in (see TileView).
+  const board = (
+    <div className={`board ${placing ? 'placing-mode' : ''} ${preview ? 'has-aim' : ''} ${buff ? 'aim-buff' : ''}`}
+      style={{ width: b.width * tile + 6, height: b.height * tile + 6, ...(margin && { position: 'absolute', left: margin * tile, top: margin * tile }) }} role="grid" aria-label="Tool board">
       {b.cells.map((t, i) => {
         if (!t) return null;
         const x = i % b.width;
@@ -318,6 +350,16 @@ function BoardView({ view, battle, tile, selection, preview, ghost, placing, buf
             borderLeft: edge(x - 1, y) ? line : undefined, borderRight: edge(x + 1, y) ? line : undefined }} />
         );
       })}
+    </div>
+  );
+  return (
+    <div className={`board-wrap ${buff ? 'aim-buff' : ''}`} style={{ width: (b.width + 2 * margin) * tile + 6, height: (b.height + 2 * margin) * tile + 6 }}>
+      {selectors.map((p) => (
+        <button key={`sel-${p.x},${p.y}`} className={`aim-selector ${ghosts.has(`${p.x},${p.y}`) ? 'ghost' : ''}`}
+          style={{ width: tile, height: tile, transform: `translate(${(p.x + margin) * tile + 6}px, ${(p.y + margin) * tile + 6}px)` }}
+          aria-label={`Aim off the board, row ${p.y + 1} col ${p.x + 1}`} onClick={() => onTap(p.x, p.y)} />
+      ))}
+      {board}
     </div>
   );
 }

@@ -225,6 +225,16 @@ describe('UI smoke', () => {
     await waitFor(() => screen.getByText('Continue'));
     // Centred on the corner, the line of 3 hangs one tile off the board: 2 tiles are aimed at.
     expect(document.querySelectorAll('.tile.aimed')).toHaveLength(2);
+    // A line of 3: two rings of selector cells around the 8×8 board ((8 + 4)² − 64 = 80), and the off-board tile is marked.
+    expect(screen.getAllByLabelText(/^Aim off the board/)).toHaveLength(80);
+    expect(document.querySelectorAll('.aim-selector.ghost')).toHaveLength(1);
+    // Centring it one tile left of the board's corner hits only the corner tile; the other two are off the board.
+    fireEvent.click(screen.getByLabelText('Aim off the board, row 1 col 0'));
+    await waitFor(() => expect(document.querySelectorAll('.tile.aimed')).toHaveLength(1));
+    expect(document.querySelectorAll('.aim-selector.ghost')).toHaveLength(2);
+    // Two left of it the line would miss the board entirely, so that tap is ignored.
+    fireEvent.click(screen.getByLabelText('Aim off the board, row 1 col -1'));
+    expect(document.querySelectorAll('.tile.aimed')).toHaveLength(1);
     tap(screen.getAllByRole('gridcell')[0]); // tapping a chosen tile unselects it
     await waitFor(() => expect(document.querySelectorAll('.tile.aimed')).toHaveLength(0));
     tap(screen.getAllByRole('gridcell')[0]);
@@ -233,6 +243,8 @@ describe('UI smoke', () => {
     fireEvent.click(screen.getByText('Continue'));
     // The shape was applied: tiles broke and the board refilled (a new set may now be waiting to be placed).
     await waitFor(() => expect(useStore.getState().run!.battle!.nextUid).toBeGreaterThan(before));
+    // Placed: the selector cells are gone (unless another set is already waiting to be placed).
+    if (useStore.getState().run!.battle!.phase === 'player') await waitFor(() => expect(screen.queryAllByLabelText(/^Aim off the board/)).toHaveLength(0));
   }, 20000);
 
   it('a Tolerance set asks for a Tool in the instruction panel; the middle tile becomes it', async () => {
