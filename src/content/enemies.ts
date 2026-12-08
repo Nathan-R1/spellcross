@@ -83,10 +83,11 @@ export const enemies: Record<string, EnemyDef> = {
   },
   all_quiet: {
     id: 'all_quiet', name: 'All Quiet', tier: 'elite', portrait: 'portraits/all_quiet.svg', talents: [40, 60],
-    description: 'Depression zigzags down both edge pairs of columns over rows 3 to 6 of the board: 8 Depressions, all on the board. '
+    description: 'Depression zigzags down both edge pairs of columns over rows 1 to 4 of the board: 8 Depressions, all on the board, 2 of them already on the bottom row. '
       + 'Nothing more comes, but each Depression spreads to a tile next to it every enemy turn.',
-    // Rows 1–2 normal. Rows 3–6: the Depression zigzag (mirrored: outer column on rows 4 and 6, inner on 3 and 5). Rows 7–8 normal.
-    generator: [N, N, zig(1), zig(0), zig(1), zig(0), N, N],
+    // Rows 1–4: the Depression zigzag (mirrored: inner column on rows 1 and 3, outer on 2 and 4), so 2 start on the
+    // bottom row and hit from the first enemy turn. Rows 5–8 normal.
+    generator: [zig(1), zig(0), zig(1), zig(0), N, N, N, N],
   },
   success_of_others: {
     id: 'success_of_others', name: 'Success of Others', tier: 'normal', portrait: 'portraits/all_quiet.svg', talents: [20, 30],

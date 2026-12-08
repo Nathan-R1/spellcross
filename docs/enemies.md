@@ -184,7 +184,7 @@ You win the moment no Worries are on the board, even if more are still to come
 
 | | |
 |---|---|
-| Generator | Rows 1–2 normal. Rows **3–6**: a **Depression zigzag** in both edge pairs of columns, mirrored: from the top, (0,2) and (7,2), (1,3) and (6,3), (0,4) and (7,4), (1,5) and (6,5). Rows 7–8 normal, then normal forever |
+| Generator | Rows **1–4**: a **Depression zigzag** in both edge pairs of columns, mirrored: from the top, (0,4) and (7,4), (1,5) and (6,5), (0,6) and (7,6), (1,7) and (6,7). So **2 start on the bottom row** and hit you (1 each) from the first enemy turn. Rows 5–8 normal, then normal forever. (Rows 3–6 until 2026-12-08) |
 | On the board at the start | All 8 Depressions |
 | Total | **8** Depressions, nothing to come. Depression spreads, so more appear during the fight |
 | Actions | None |

@@ -349,11 +349,11 @@ describe('Greed and Financial Stress', () => {
 });
 
 describe('Depression and All Quiet', () => {
-  it('All Quiet: a mirrored Depression zigzag on rows 3–6, nothing else, nothing to come', () => {
+  it('All Quiet: a mirrored Depression zigzag on rows 1–4 (2 on the bottom row), nothing else, nothing to come', () => {
     const p = createPlayer(content);
     const { state } = createBattle({ player: p, enemyId: 'all_quiet', loadout: ['t1', 't2', 't3'], seed: 7 }, content);
     const kind = (id: string) => state.board.cells.map((t, i) => (t?.id === id ? i : -1)).filter((i) => i >= 0);
-    expect(kind('depression')).toEqual([16, 23, 25, 30, 32, 39, 41, 46]); // (0,2) (7,2) (1,3) (6,3) (0,4) (7,4) (1,5) (6,5)
+    expect(kind('depression')).toEqual([32, 39, 41, 46, 48, 55, 57, 62]); // (0,4) (7,4) (1,5) (6,5) (0,6) (7,6) (1,7) (6,7)
     expect(kind('worry')).toEqual([]);
     expect(enemyToCome(state, content)).toBe(0);
     expect(content.enemies.all_quiet.tier).toBe('elite');
