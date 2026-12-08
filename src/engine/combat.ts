@@ -2,7 +2,8 @@
 // One enemy feeds tiles onto an 8×8 board from its generator; the player matches tools to hold them off.
 //
 // Every tile's behaviour is its triggers and effects (docs/tile-effects.md): runSetEffects runs Set formed and On
-// use, activateEnemies runs Each step and At bottom, onActivate runs On activate.
+// use, activateEnemies runs Each step and At bottom, onActivate runs On activate, turnEnd runs End of turn. A board
+// tile's triggers come from tileTriggers: its definition's, plus its tile modifiers' (docs/modifiers.md).
 //
 // Resolution is resumable: an Attack the player aims (Choose anywhere / Choose shape) queues a Placement and pauses
 // in phase 'placing'. place() applies it and carries on from where the battle left off (`stage`).
@@ -14,8 +15,8 @@ import { blessings as BLESSINGS, junk as JUNK } from '../content/tools';
 import { createRng, type Rng } from './rng';
 import type {
   BattleStats, FightSummary,
-  Amount, BattleEvent, Gainable, Targets, BattleResult, BattleState, BattleTool, Board, Effect, FruitId, Placement, PlacementTarget, Player, Pos, Tile, TileDef, TileRef, TileStatus, TimedEvent,
-  ToolInstance, ViewSnapshot, WinCondition,
+  Amount, BattleEvent, Gainable, Targets, BattleResult, BattleState, BattleTool, Board, Effect, FruitId, Placement, PlacementTarget, Player, Pos, Tile, TileDef, TileKind, TileRef, TileStatus, TimedEvent,
+  ToolInstance, Triggers, ViewSnapshot, WinCondition,
 } from './types';
 
 export interface BattleSetup {
@@ -194,23 +195,54 @@ function finish(ctx: Ctx): BattleResult {
   return { state: ctx.s, events: ctx.events };
 }
 
+// ---------------------------------------------------------------- tile modifiers (docs/modifiers.md)
+
+/**
+ * The tile modifier ids a fight's modifiers give a tile of this kind and id (tools: the tool's id, not the instance
+ * uid), in the fight modifiers' order, each once.
+ */
+export function tileModsFor(c: Content, modifiers: readonly string[] | undefined, kind: TileKind, id: string): string[] {
+  const out: string[] = [];
+  for (const m of modifiers ?? []) {
+    for (const tm of c.fightModifiers[m]?.tileMods ?? []) {
+      if (tm.kind === kind && (tm.id === undefined || tm.id === id) && !out.includes(tm.mod)) out.push(tm.mod);
+    }
+  }
+  return out;
+}
+
+/** Give a newly made tile this fight's tile modifiers (`mods` only when there are some) and their HP bonus. */
+function withMods(ctx: Ctx, t: Tile): Tile {
+  const { s, c } = ctx;
+  if (!s.modifiers?.length) return t;
+  const mods = tileModsFor(c, s.modifiers, t.kind, t.kind === 'tool' ? s.tools[t.id]?.toolId ?? t.id : t.id);
+  if (!mods.length) return t;
+  const bonus = mods.reduce((n, m) => n + (c.tileModifiers[m]?.hpBonus ?? 0), 0);
+  t.hp += bonus;
+  t.maxHp += bonus;
+  t.mods = mods;
+  return t;
+}
+
 // ---------------------------------------------------------------- tile creation
 
 function poolTile(ctx: Ctx): Tile {
-  const e = ctx.rng.weighted(ctx.s.pool, (p) => p.weight);
-  const hp = e.kind === 'tool' ? 1 + ctx.s.tools[e.id].fruit.gentleness : 1;
-  return { uid: ctx.s.nextUid++, kind: e.kind, id: e.id, hp, maxHp: hp };
+  const { s, c } = ctx;
+  const e = ctx.rng.weighted(s.pool, (p) => p.weight);
+  const hp = e.kind === 'tool' ? 1 + s.tools[e.id].fruit.gentleness
+    : e.kind === 'blessing' ? c.blessings[e.id]?.hp ?? 1 : c.junk[e.id]?.hp ?? 1;
+  return withMods(ctx, { uid: s.nextUid++, kind: e.kind, id: e.id, hp, maxHp: hp });
 }
 
 function enemyTile(ctx: Ctx, id: string): Tile {
   const def = ctx.c.enemyTiles[id];
-  return { uid: ctx.s.nextUid++, kind: 'enemy', id, hp: def.hp, maxHp: def.hp };
+  return withMods(ctx, { uid: ctx.s.nextUid++, kind: 'enemy', id, hp: def.hp, maxHp: def.hp });
 }
 
 /** A new tile for a Create or On destroy effect, or null if it can't exist here (a tool not in this battle). */
 function createTile(ctx: Ctx, ref: TileRef, hpBonus = 0): Tile | null {
   const { s, c } = ctx;
-  const make = (kind: Tile['kind'], id: string, hp: number): Tile => ({ uid: s.nextUid++, kind, id, hp: hp + hpBonus, maxHp: hp + hpBonus });
+  const make = (kind: Tile['kind'], id: string, hp: number): Tile => withMods(ctx, { uid: s.nextUid++, kind, id, hp: hp + hpBonus, maxHp: hp + hpBonus });
   switch (ref.kind) {
     case 'blessing': return make('blessing', ref.id, c.blessings[ref.id]?.hp ?? 1);
     case 'junk': return make('junk', ref.id, c.junk[ref.id]?.hp ?? 1);
@@ -240,10 +272,18 @@ export function createBattle(setup: BattleSetup, c: Content): BattleResult {
     if (!inst) throw new Error(`Tool ${uid} not owned`);
     tools[uid] = resolveTool(inst, c);
   }
+  const modifiers = [...(setup.modifiers ?? [])];
+  for (const m of modifiers) if (!c.fightModifiers[m]) throw new Error(`Unknown fight modifier ${m}`);
+  // Junk options: junk ids, or blessing ids (Mountainous: Stone), looked up in that order.
+  const junk = (setup.junk ?? c.config.junk).map((id): { kind: 'junk' | 'blessing'; id: string } => {
+    if (c.junk[id]) return { kind: 'junk', id };
+    if (c.blessings[id]) return { kind: 'blessing', id };
+    throw new Error(`Unknown junk ${id}`);
+  });
   const totalW = Object.values(tools).reduce((a, t) => a + t.weight, 0);
   const pool: BattleState['pool'] = [
     ...Object.values(tools).map((t) => ({ kind: 'tool' as const, id: t.uid, weight: (c.config.pool.tools * t.weight) / totalW })),
-    ...c.config.junk.map((id) => ({ kind: 'junk' as const, id, weight: c.config.pool.junk / c.config.junk.length })),
+    ...junk.map((j) => ({ ...j, weight: c.config.pool.junk / junk.length })),
   ];
   const { width, height } = c.config.board;
   const s: BattleState = {
@@ -252,6 +292,7 @@ export function createBattle(setup: BattleSetup, c: Content): BattleResult {
     genPos: Array.from({ length: width }, () => height),
     tools,
     pool,
+    modifiers,
     player: {
       hp: setup.player.hp, maxHp: setup.player.maxHp, block: 0, critical: 0, foresight: 0, momentum: 0,
       movesPerTurn: setup.player.movesPerTurn, abilities: structuredClone(setup.player.abilities),
@@ -970,7 +1011,7 @@ export function turnEndFiring(b: Board, round: number, s: Pick<BattleState, 'too
     const t = b.cells[i];
     if (!t || isLocked(t, round)) continue;
     const inLine = () => (lines ??= inLineCells(b)).has(i);
-    const effects = (tileDef(c, s, t)?.triggers.turnEnd ?? []).filter((e) =>
+    const effects = (tileTriggers(c, s, t).turnEnd ?? []).filter((e) =>
       e.type === 'gain' && e.inLine ? inLine() : e.type === 'removeSelf' && e.unlessInLine ? !inLine() : true);
     if (effects.length) out.set(i, effects);
   }
@@ -1021,6 +1062,23 @@ function tileDef(c: Content, s: Pick<BattleState, 'tools'>, t: Tile): TileDef | 
   }
 }
 
+/**
+ * A board tile's triggers: its definition's, with each of its tile modifiers' triggers added after them, trigger by
+ * trigger (Windy's Temporary: End of turn, Remove self). The one place board tiles' triggers are read from (except
+ * Set formed, which runs per set from the tool's or junk's own definition).
+ */
+export function tileTriggers(c: Content, s: Pick<BattleState, 'tools'>, t: Tile): Triggers {
+  const own = tileDef(c, s, t)?.triggers ?? {};
+  if (!t.mods?.length) return own;
+  const out: Triggers = { ...own };
+  for (const m of t.mods) {
+    for (const [k, effects] of Object.entries(c.tileModifiers[m]?.triggers ?? {}) as [keyof Triggers, Effect[]][]) {
+      if (effects.length) out[k] = [...(out[k] ?? []), ...effects];
+    }
+  }
+  return out;
+}
+
 /** A tile's name, for log lines. */
 function tileName(c: Content, ref: TileRef): string {
   return ref.kind === 'junk' ? c.junk[ref.id]?.name ?? ref.id : ref.kind === 'enemy' ? c.enemyTiles[ref.id]?.name ?? ref.id
@@ -1048,24 +1106,24 @@ function activateEnemies(ctx: Ctx) {
     const t = tileAt(b, p.x, p.y)!;
     if (isLocked(t, s.round)) continue; // Locked: no steps, no At bottom
     ctx.by = `enemy:${t.id}`;
-    const def = c.enemyTiles[t.id];
+    const triggers = tileTriggers(c, s, t);
     const speed = enemyTileSpeed(c, s.enemyId, t.id);
-    const step = def.triggers.eachStep ?? [];
+    const step = triggers.eachStep ?? [];
     // The push: an Each step Attack on the tile below. It moves in if that breaks the tile.
     const pushDmg = step.reduce((n, e) => n + (e.type === 'attack' && e.targets.type === 'below' ? e.dmg : 0), 0);
     const extras = step.filter((e) => !(e.type === 'attack' && e.targets.type === 'below'));
-    const hitsYou = (def.triggers.atBottom ?? []).some((e) => e.type === 'attack' && e.targets.type === 'you' && e.dmg > 0);
+    const hitsYou = (triggers.atBottom ?? []).some((e) => e.type === 'attack' && e.targets.type === 'you' && e.dmg > 0);
     // A tile that doesn't move (Depression) still fires At bottom from the bottom row.
     if (speed === 0 && p.y === b.height - 1) {
       if (hitsYou) ctx.hits?.add(uid);
-      runAll(def.triggers.atBottom, p);
+      runAll(triggers.atBottom, p);
       if (s.outcome) return;
       continue;
     }
     for (let k = 0; k < speed && p; k++) {
       if (p.y === b.height - 1) {
         if (hitsYou) ctx.hits?.add(uid);
-        runAll(def.triggers.atBottom, p);
+        runAll(triggers.atBottom, p);
         if (s.outcome) return;
         break;
       }
@@ -1089,7 +1147,8 @@ function activateEnemies(ctx: Ctx) {
 }
 
 /**
- * On activate, for every tile on the board that has it (Greed, Depression, Worship; tile-effects.md § 2). Locked
+ * On activate, for every tile on the board that has it, from its definition or a tile modifier (Greed, Depression,
+ * Worship; tile-effects.md § 2). Locked
  * tiles skip it. Targets are claimed in reading order from
  * the board as it is before anything applies, so a tile changed this turn doesn't act until next turn. A cell can
  * be claimed once per turn: the first claim wins, and "N random" picks skip claimed cells. Then all Creates apply
@@ -1111,9 +1170,7 @@ function onActivate(ctx: Ctx) {
   for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) {
     const t = tileAt(b, x, y);
     if (!t || isLocked(t, s.round)) continue;
-    const effects = t.kind === 'enemy' ? c.enemyTiles[t.id].triggers.onActivate
-      : t.kind === 'tool' ? c.tools[s.tools[t.id]?.toolId]?.triggers.onActivate : undefined;
-    for (const e of effects ?? []) {
+    for (const e of tileTriggers(c, s, t).onActivate ?? []) {
       if (e.type !== 'create') {
         rest.push([e, { x, y }, `${t.kind}:${t.kind === 'tool' ? s.tools[t.id]?.toolId : t.id}`]);
         continue;

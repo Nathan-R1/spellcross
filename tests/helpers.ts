@@ -1,7 +1,7 @@
 // Test helpers: battles on hand-drawn boards so outcomes are exact.
 
 import { content, type Content } from '../src/content';
-import { createBattle } from '../src/engine/combat';
+import { createBattle, tileModsFor } from '../src/engine/combat';
 import { createPlayer } from '../src/engine/run';
 import type { BattleState, Player, Tile } from '../src/engine/types';
 
@@ -40,11 +40,13 @@ export const F2 = 'smsmsmsm';
 
 export interface MakeBattle {
   rows: string[]; // 8 rows of 8, top first
+  /** Fight modifier ids: the drawn tiles get their tile modifiers (and HP bonus) as if the fight had made them. */
+  modifiers?: string[];
   player?: (p: Player) => void;
   state?: (s: BattleState) => void;
 }
 
-export function makeBattle({ rows, player, state }: MakeBattle): BattleState {
+export function makeBattle({ rows, modifiers, player, state }: MakeBattle): BattleState {
   const p = createPlayer(tc);
   player?.(p);
   const { state: s } = createBattle({ player: p, enemyId: 'harder_choices', loadout: p.tools.map((t) => t.uid), seed: 1 }, tc);
@@ -54,9 +56,12 @@ export function makeBattle({ rows, player, state }: MakeBattle): BattleState {
   s.board.cells = rows.flatMap((row) => [...row].map((ch) => {
     const l = LETTER[ch];
     if (!l) throw new Error(`Unknown board letter ${ch}`);
-    const hp = l.hp ?? (l.kind === 'tool' ? 1 + s.tools[l.id].fruit.gentleness : 1);
-    return { uid: uid++, kind: l.kind, id: l.id, hp, maxHp: hp };
+    const mods = tileModsFor(tc, modifiers, l.kind, l.kind === 'tool' ? s.tools[l.id].toolId : l.id);
+    const hp = (l.hp ?? (l.kind === 'tool' ? 1 + s.tools[l.id].fruit.gentleness : 1))
+      + mods.reduce((n, m) => n + (tc.tileModifiers[m]?.hpBonus ?? 0), 0);
+    return { uid: uid++, kind: l.kind, id: l.id, hp, maxHp: hp, ...(mods.length && { mods }) };
   }));
+  if (modifiers) s.modifiers = [...modifiers];
   s.nextUid = 5000;
   state?.(s);
   return s;
