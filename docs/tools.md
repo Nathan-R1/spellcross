@@ -276,6 +276,7 @@ Their art is reused.
 |---|---|---|
 | **Time** | 3+ Time: Targets: **Choose anywhere** (1 tile, enemy tiles included). Dmg **1 per 3 tiles in the set, rounded up** (3: 1, 4–6: 2, 7+: 3; Strengthen counts) | `junk/time.svg` (spiral) |
 | **Space** | **Never forms sets.** Only damage clears it | `junk/space.svg` (wind) |
+| **Tolerance** | 3+ Tolerance: **the middle of the set becomes a Tool of your choice** (the instruction panel lists this battle's tools; 1 of 3, 2 of 4, 3 of 5 become it), the ends clear. Not in `config.junk`: only the Repetitive fight modifier offers it | `junk/tolerance.svg` |
 
 ## 5. Abilities
 

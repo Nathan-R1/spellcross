@@ -30,7 +30,7 @@ export function BattleScreen() {
   const playback = useStore((s) => s.playback);
   const selection = useStore((s) => s.selection);
   const orientation = useStore((s) => s.orientation);
-  const { selectTile, confirmPlacement, ability, endTurn, advance, fastForward, setOrientation } = useStore.getState();
+  const { selectTile, confirmPlacement, chooseTool, ability, endTurn, advance, fastForward, setOrientation } = useStore.getState();
   const busy = playback.queue.length > 0 || playback.current !== null;
   // While events play, show their frames; once idle, show the battle as it really is (e.g. waiting for a placement).
   const view = busy && playback.view ? playback.view : snapshot(battle, content);
@@ -89,12 +89,15 @@ export function BattleScreen() {
   const [pickState, setPickState] = useState<{ key: string; taps: Pos[] } | null>(null);
   const taps = pickState?.key === pickKey ? pickState.taps : [];
   const pending = view.phase === 'placing' && !busy ? view.pending : null;
+  // Tolerance: a choice of tool (in the instruction panel), not a place on the board.
+  const choosing = pending?.target.type === 'chooseTool' ? pending : null;
   const group = pending ? pendingGroupSize(battle) : 0;
   const targets = pending ? taps.map((t) => anchorFor(pending, t, orientation)) : [];
   const preview = pending && targets.length ? previewPlacements(battle, targets, orientation) : null;
   const onTap = (x: number, y: number) => {
     if (busy) return;
     if (battle.phase === 'placing') {
+      if (choosing) return; // choose the tool in the instruction panel
       const tap = { x, y };
       // Tapping a tile that's already chosen (or inside a chosen shape or line) unselects that choice.
       let hitIndex = -1;
@@ -113,6 +116,7 @@ export function BattleScreen() {
   };
 
   const highlight = new Set<number>(current?.type === 'matched' || current?.type === 'shining' || current?.type === 'created' || current?.type === 'locked' || current?.type === 'strengthened' ? current.uids : []);
+  for (const uid of choosing?.becomes ?? []) highlight.add(uid); // the tiles waiting for your choice
   const hurt = new Set<number>(current?.type === 'damaged' || current?.type === 'removed' ? current.uids : []);
   const [enemyInfo, setEnemyInfo] = useState(false);
   const enemy = content.enemies[battle.enemyId];
@@ -122,7 +126,7 @@ export function BattleScreen() {
   const danger = useMemo(() => (busy ? new Set<number>() : incomingHits(battle, content)), [battle, busy]);
 
   const board = (
-    <BoardView view={view} battle={battle} tile={tile} selection={selection} preview={preview} ghost={pending?.onDestroy ? describeTile(pending.onDestroy).icon : null} placing={!!pending} buff={!!pending && pending.damage === 0 && pending.apply === 'strengthen'} applyMark={pending?.apply === 'locked' ? '🔒' : pending?.apply === 'strengthen' ? `+${pending.applyAmount ?? 1}` : ''} highlight={highlight} hurt={hurt} danger={danger}
+    <BoardView view={view} battle={battle} tile={tile} selection={selection} preview={preview} ghost={pending?.onDestroy ? describeTile(pending.onDestroy).icon : null} placing={!!pending && !choosing} buff={!!pending && pending.damage === 0 && pending.apply === 'strengthen'} applyMark={pending?.apply === 'locked' ? '🔒' : pending?.apply === 'strengthen' ? `+${pending.applyAmount ?? 1}` : ''} highlight={highlight} hurt={hurt} danger={danger}
       onTap={onTap} onLong={(t) => openTile(tileRef(t, battle), t)} />
   );
 
@@ -140,7 +144,9 @@ export function BattleScreen() {
             <span className="instruction-icon" aria-hidden={!pending?.sourceTile}>
               {pending?.sourceTile && <TileIcon tile={pending.sourceTile} size={34} battle={battle} />}
             </span>
-            {pending ? (
+            {choosing ? (
+              <ToolChoice battle={battle} source={choosing.source} n={choosing.becomes?.length ?? 1} onChoose={chooseTool} />
+            ) : pending ? (
               <PlacingBanner pending={pending} group={group} chosen={targets.length} orientation={orientation} onOrientation={setOrientation}
                 onContinue={confirm} onAgain={() => setPickState(null)} />
             ) : (
@@ -233,6 +239,23 @@ export function anchorFor(p: Placement, tap: Pos, orientation: 'h' | 'v'): Pos {
     return orientation === 'h' ? { x: tap.x - back, y: tap.y } : { x: tap.x, y: tap.y - back };
   }
   return tap;
+}
+
+/** Tolerance: pick the tool the waiting middle of the set becomes, from this battle's tools. */
+function ToolChoice({ battle, source, n, onChoose }: { battle: BattleState; source: string; n: number; onChoose: (uid: string) => void }) {
+  return (
+    <div className="placing instruction-text">
+      <span><b>{source}: choose a Tool</b> <span className="dim">({n} tile{n > 1 ? 's' : ''} become{n > 1 ? '' : 's'} it)</span></span>
+      <span className="tool-choice">
+        {Object.values(battle.tools).map((t) => (
+          <button key={t.uid} className="btn tool-choice-btn" onClick={() => onChoose(t.uid)} aria-label={`Choose ${t.name}`}>
+            <TileIcon tile={{ kind: 'tool', id: t.toolId, uid: t.uid }} size={28} battle={battle} />
+            <span>{t.name}</span>
+          </button>
+        ))}
+      </span>
+    </div>
+  );
 }
 
 function PlacingBanner({ pending, group, chosen, orientation, onOrientation, onContinue, onAgain }: {

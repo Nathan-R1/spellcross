@@ -228,6 +228,51 @@ describe('UI smoke', () => {
     await waitFor(() => expect(useStore.getState().run!.battle!.nextUid).toBeGreaterThan(before));
   }, 20000);
 
+  it('a Tolerance set asks for a Tool in the instruction panel; the middle tile becomes it', async () => {
+    toPrep();
+    act(() => useStore.getState().startBattle(['t1', 't2', 't3'], ['time', 'space']));
+    // Rig the bottom row so swapping columns 2 and 3 makes a Tolerance set (middle: column 1).
+    act(() => {
+      const r = useStore.getState().run!;
+      const b = structuredClone(r.battle!);
+      const mk = (id: string) => ({ uid: b.nextUid++, kind: 'junk' as const, id, hp: 1, maxHp: 1 });
+      b.board.cells[56] = mk('tolerance'); b.board.cells[57] = mk('tolerance'); b.board.cells[58] = mk('space'); b.board.cells[59] = mk('tolerance');
+      useStore.setState({ run: { ...r, battle: b } });
+    });
+    render(<App />);
+    act(() => { useStore.getState().selectTile({ x: 2, y: 7 }); useStore.getState().selectTile({ x: 3, y: 7 }); });
+    await waitFor(() => expect(document.querySelector('.instruction')?.textContent).toMatch(/Tolerance: choose a Tool/), { timeout: 8000 });
+    const waiting = useStore.getState().run!.battle!.pending[0].becomes![0];
+    expect(useStore.getState().run!.battle!.board.cells[57]?.uid).toBe(waiting);
+    // The battle's tools, one button each.
+    expect(document.querySelectorAll('.tool-choice-btn')).toHaveLength(3);
+    fireEvent.click(screen.getByLabelText('Choose Prayer'));
+    await waitFor(() => expect(useStore.getState().run!.battle!.pending.some((p) => p.target.type === 'chooseTool')).toBe(false));
+    expect(useStore.getState().run!.battle!.board.cells.some((t) => t?.uid === waiting)).toBe(false);
+  }, 20000);
+
+  it('quick fight with Repetitive: 3 junk options for 2 slots, a real choice', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByText('⚔ Fight'));
+    await waitFor(() => screen.getByText('Choose an enemy'));
+    fireEvent.click(screen.getAllByRole('button').find((b) => b.className.includes('modifier-pick') && b.textContent?.startsWith('Repetitive'))!);
+    fireEvent.click(screen.getByText('Harder Choices'));
+    await waitFor(() => screen.getByText('FIGHT!'));
+    const card = (name: string) => screen.getByLabelText(`${name}: hold for details`);
+    expect(document.querySelector('.junk-locked')).toBeNull();
+    // Time and Space start chosen; Tolerance can't be added until one is let go.
+    expect(card('Tolerance').getAttribute('aria-pressed')).toBe('false');
+    tap(card('Tolerance'));
+    expect(card('Tolerance').getAttribute('aria-pressed')).toBe('false');
+    tap(card('Time'));
+    await waitFor(() => expect((screen.getByText('FIGHT!') as HTMLButtonElement).disabled).toBe(true));
+    tap(card('Tolerance'));
+    await waitFor(() => expect(card('Tolerance').getAttribute('aria-pressed')).toBe('true'));
+    fireEvent.click(screen.getByText('FIGHT!'));
+    await waitFor(() => screen.getByText(/^End Turn \d+$/));
+    expect(useStore.getState().quick!.battle!.pool.filter((e) => e.kind !== 'tool').map((e) => e.id)).toEqual(['space', 'tolerance']);
+  });
+
   it('tile popups: follow an On destroy icon to its tile and back, as deep as you like', async () => {
     toPrep();
     render(<App />);

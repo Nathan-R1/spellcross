@@ -11,7 +11,8 @@ export const tileModifiers: Record<string, TileModifierDef> = {
 };
 
 export const fightModifiers: Record<string, FightModifierDef> = {
-  mountainous: { id: 'mountainous', name: 'Mountainous', description: 'Junk is Space and Stone, with no other options.', junk: ['space', 'stone'] },
-  windy: { id: 'windy', name: 'Windy', description: 'Space tiles are Temporary: removed at the end of your turn.', tileMods: [{ kind: 'junk', id: 'space', mod: 'temporary' }] },
-  relentless: { id: 'relentless', name: 'Relentless', description: 'Every enemy tile is Unhealthy: +1 HP.', tileMods: [{ kind: 'enemy', mod: 'unhealthy' }] },
+  mountainous: { id: 'mountainous', name: 'Mountainous', rating: 0, description: 'Junk is Space and Stone, with no other options.', junk: ['space', 'stone'] },
+  windy: { id: 'windy', name: 'Windy', rating: 1, description: 'Space tiles are Temporary: removed at the end of your turn.', tileMods: [{ kind: 'junk', id: 'space', mod: 'temporary' }] },
+  relentless: { id: 'relentless', name: 'Relentless', rating: -1, description: 'Every enemy tile is Unhealthy: +1 HP.', tileMods: [{ kind: 'enemy', mod: 'unhealthy' }] },
+  repetitive: { id: 'repetitive', name: 'Repetitive', rating: 1, description: 'Tolerance is one of the junk options.', addJunk: ['tolerance'] },
 };

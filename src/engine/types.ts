@@ -76,6 +76,12 @@ export type Effect =
   | { type: 'gain'; what: Gainable; amount: Amount; oncePerTurn?: boolean; source?: string; inLine?: boolean }
   /** Set formed only: the set's tiles turn into this tile in place instead of clearing, so nothing falls (Fellowship). */
   | { type: 'becomes'; what: TileRef }
+  /**
+   * Set formed only: the middle of the set (every tile but its two ends: 1 of 3, 2 of 4, 3 of 5) becomes a tool you
+   * choose from this battle's tools; the ends clear as usual (Tolerance). The middle tiles wait in place, unable to
+   * match, until you choose.
+   */
+  | { type: 'becomesChosenTool' }
   /** Nothing else happens: the set just clears. */
   | { type: 'clearsSelf' }
   /**
@@ -139,8 +145,15 @@ export interface FightModifierDef {
   id: string;
   name: string;
   description: string;
+  /**
+   * How good or bad it makes the fight for you: positive helps, negative hurts (a -10 fight is far worse than a 0).
+   * Not used by the game yet.
+   */
+  rating: number;
   /** Replaces the junk options for this fight (default: config.junk). Junk ids, or blessing ids (Stone). */
   junk?: string[];
+  /** Adds these to the junk options, after any replacement (Repetitive: Tolerance). */
+  addJunk?: string[];
   /** Tile modifiers given to every matching tile in this fight, whenever it's made (`id` omitted: every tile of that kind). */
   tileMods?: { kind: TileKind; id?: string; mod: string }[];
 }
@@ -288,6 +301,8 @@ export interface Tile {
   strength?: number;
   /** Tile modifier ids (content.tileModifiers), e.g. a fight modifier's. Shown at the bottom of the tile popup. */
   mods?: string[];
+  /** Waiting to become the tool you choose (Tolerance): it never matches until then. */
+  choosing?: boolean;
 }
 
 export interface Board {
@@ -306,7 +321,7 @@ export interface Pos {
  * Where a placed Attack lands: one tile, a shape (offsets from its top-left), or a line (orientation chosen). With
  * `filter`, only tiles of those kinds are hit (for one tile, it must be one to be chosen).
  */
-export type PlacementTarget = ({ type: 'anywhere' } | { type: 'shape'; cells: Pos[] } | { type: 'line'; length: number }) & { filter?: TileKind[] };
+export type PlacementTarget = ({ type: 'anywhere' } | { type: 'shape'; cells: Pos[] } | { type: 'line'; length: number } | { type: 'chooseTool' }) & { filter?: TileKind[] };
 
 /**
  * One Attack waiting for you to choose where (Choose anywhere / Choose shape). Every tile under it takes `damage`;
@@ -324,6 +339,8 @@ export interface Placement {
   apply?: TileStatus;
   /** Strengthen points per tile (default 1). */
   applyAmount?: number;
+  /** chooseTool (Tolerance): the uids of the waiting tiles that become the tool you choose. */
+  becomes?: number[];
 }
 
 export type Stage = 'player' | 'endTurn' | 'enemy' | 'newTurn';

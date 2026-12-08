@@ -3,7 +3,7 @@
 
 import { create } from 'zustand';
 import { content } from '../content';
-import { createBattle, endTurn, fightSummary, placeGroup, playerMove, snapshot, useAbility } from '../engine/combat';
+import { chooseTool, createBattle, endTurn, fightSummary, placeGroup, playerMove, snapshot, useAbility } from '../engine/combat';
 import { createRng, forkSeed } from '../engine/rng';
 import * as run from '../engine/run';
 import type { RunState } from '../engine/run';
@@ -75,6 +75,8 @@ interface Store {
   selectTile(p: Pos): void;
   /** Place the next group of pending placements (combat § 5). */
   confirmPlacement(targets: Pos[]): void;
+  /** Tolerance: the tool the waiting middle of the set becomes (a battle tool's instance uid). */
+  chooseTool(uid: string): void;
   setOrientation(o: 'h' | 'v'): void;
   ability(i: number): void;
   endTurn(): void;
@@ -225,6 +227,7 @@ export const useStore = create<Store>((set, get) => {
       battleAction((x) => playerMove(x, sel, p, content), { selection: null });
     },
     confirmPlacement(targets) { battleAction((x) => placeGroup(x, targets, content, get().orientation), { selection: null }); },
+    chooseTool(uid) { battleAction((x) => chooseTool(x, uid, content), { selection: null }); },
     setOrientation(o) { set({ orientation: o }); },
     ability(i) { battleAction((x) => useAbility(x, i, content), { selection: null }); },
     endTurn() { battleAction((x) => endTurn(x, content), { selection: null }); },

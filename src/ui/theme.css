@@ -181,6 +181,8 @@ h3 { font-size: calc(19px * var(--s)); }
 .modifier-pick-hint { font-size: calc(12px * var(--s)); }
 .modifier-picker-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(calc(220px * var(--s)), 100%), calc(320px * var(--s)))); justify-content: center; gap: 8px; align-content: start; }
 .modifier-pick { width: 100%; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: calc(8px * var(--s)); font-size: calc(14px * var(--s)); border: 2px solid transparent; }
+.tool-choice { display: flex; flex-wrap: wrap; gap: 6px; }
+.tool-choice-btn { display: inline-flex; align-items: center; gap: 6px; padding: calc(4px * var(--s)) calc(8px * var(--s)); }
 .modifier-pick.selected { border-color: var(--accent); box-shadow: 0 0 8px var(--accent); }
 
 /* ---------------------------------------------------------------- battle

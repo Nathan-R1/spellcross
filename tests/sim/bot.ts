@@ -29,7 +29,7 @@
 //   turn of a Survive fight.
 // The same scores aim the placements, so the bot plays where it scored.
 import { content, type Content } from '../../src/content';
-import { endTurn, enemyTileSpeed, winConditions, findSets, inLineCells, isLocked, pendingGroupSize, placeGroup, placementCells, playerMove, tileAt, turnEndFiring } from '../../src/engine/combat';
+import { chooseTool, endTurn, enemyTileSpeed, winConditions, findSets, inLineCells, isLocked, pendingGroupSize, placeGroup, placementCells, playerMove, tileAt, turnEndFiring } from '../../src/engine/combat';
 import { genCell } from '../../src/content/enemies';
 import type { BattleState, Board, Placement, Pos, Tile, TimedEvent } from '../../src/engine/types';
 
@@ -422,7 +422,7 @@ function aim(o: Outlook, s: BattleState, pl: Placement, n: number, base: Board =
   }
 
   // Shapes (and lines, laid horizontally): the best spot for each copy in turn.
-  const offs = pl.target.type === 'shape' ? pl.target.cells : Array.from({ length: pl.target.length }, (_, i) => ({ x: i, y: 0 }));
+  const offs = pl.target.type === 'shape' ? pl.target.cells : pl.target.type === 'line' ? Array.from({ length: pl.target.length }, (_, i) => ({ x: i, y: 0 })) : [{ x: 0, y: 0 }];
   const spanX = Math.max(...offs.map((p) => p.x)), spanY = Math.max(...offs.map((p) => p.y));
   for (let k = 0; k < n; k++) {
     let best: Pos = { x: 0, y: 0 }, bestV = -Infinity, bestCells = cur.cells, bestNext = cols;
@@ -460,9 +460,39 @@ export function setTargeting(fn: ((s: BattleState) => Pos[]) | null) {
   targeting = fn ?? ((s) => chooseTargets(s));
 }
 
+/**
+ * Tolerance: the tool the waiting tiles become. The one with the most of its own tiles next to them (likely to make a
+ * set), damage tools breaking ties, then the first.
+ */
+export function chooseToolFor(s: BattleState, c: Content = content): string {
+  const waiting = new Set(s.pending[0]?.becomes ?? []);
+  const near = new Map<string, number>();
+  s.board.cells.forEach((t, i) => {
+    if (!t || !waiting.has(t.uid)) return;
+    const x = i % W, y = Math.floor(i / W);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = tileAt(s.board, x + dx, y + dy);
+      if (n?.kind === 'tool') near.set(n.id, (near.get(n.id) ?? 0) + 1);
+    }
+  });
+  const damages = (uid: string) => (c.tools[s.tools[uid].toolId].triggers.setFormed ?? []).some((e) => e.type === 'attack' && e.dmg > 0 && hitsEnemies(e));
+  const uids = Object.keys(s.tools);
+  return uids.reduce((best, uid) => {
+    const v = (near.get(uid) ?? 0) * 2 + (damages(uid) ? 1 : 0);
+    const bv = (near.get(best) ?? 0) * 2 + (damages(best) ? 1 : 0);
+    return v > bv ? uid : best;
+  }, uids[0]);
+}
+
 export function resolvePlacements(s: BattleState, c: Content = content, events?: TimedEvent[]): BattleState {
   let st = s;
   for (let g = 0; g < 50 && st.phase === 'placing'; g++) {
+    if (st.pending[0]?.target.type === 'chooseTool') {
+      const r = chooseTool(st, chooseToolFor(st, c), c);
+      events?.push(...r.events);
+      st = r.state;
+      continue;
+    }
     const t = targeting(st);
     try { const r = placeGroup(st, t, c); events?.push(...r.events); st = r.state; } catch (e) {
       throw new Error(`${e} pending=${JSON.stringify(st.pending.slice(0, 4))} targets=${JSON.stringify(t)}`, { cause: e });

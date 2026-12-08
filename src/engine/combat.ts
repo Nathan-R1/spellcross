@@ -75,7 +75,7 @@ const inBounds = (b: Board, p: Pos) => p.x >= 0 && p.y >= 0 && p.x < b.width && 
  * form sets (so never enemy tiles, Space or any current blessing).
  */
 export function matchKey(t: Tile | null): string | null {
-  if (!t) return null;
+  if (!t || t.choosing) return null;
   if (t.kind === 'tool') return `tool:${t.id}`;
   // Junk not in the built-in table (test content) matches, as before.
   if (t.kind === 'junk') return !JUNK[t.id] || JUNK[t.id].triggers.setFormed ? `junk:${t.id}` : null;
@@ -508,7 +508,7 @@ function applySet(ctx: Ctx, st: FoundSet, key: string) {
   const size = st.cells.length + st.bonus;
   if (key.startsWith('junk:')) {
     const j = c.junk[key.slice(5)];
-    const texts = runSetEffects(ctx, j.triggers.setFormed ?? [], { source: j.name, sourceTile: { kind: 'junk', id: key.slice(5) }, size, shape, mult: 1, tool: null });
+    const texts = runSetEffects(ctx, j.triggers.setFormed ?? [], { source: j.name, sourceTile: { kind: 'junk', id: key.slice(5) }, size, shape, mult: 1, tool: null, cells: st.cells });
     if (texts.length) emit(ctx, { type: 'effect', source: j.name, text: `${j.name}: ${texts.join(', ')}` });
     return;
   }
@@ -555,7 +555,7 @@ const applyText = (e: { apply?: TileStatus; applyAmount?: number }) => (e.apply 
  * The placement a Choose shape effect queues: the cells it covers (offsets from its top-left), or a line, plus its
  * filter. `setShape` and `size` are the set's own shape and size (Strengthen already counted). Add new shapes here.
  */
-function shapeTarget(t: Extract<Targets, { type: 'chooseShape' }>, setShape: Pos[], size: number, b: Board): Exclude<PlacementTarget, { type: 'anywhere' }> {
+function shapeTarget(t: Extract<Targets, { type: 'chooseShape' }>, setShape: Pos[], size: number, b: Board): Exclude<PlacementTarget, { type: 'anywhere' } | { type: 'chooseTool' }> {
   const filter = t.filter && { filter: t.filter };
   switch (t.shape) {
     case 'set': return { type: 'shape', cells: setShape, ...filter };
@@ -632,6 +632,25 @@ function runSetEffects(ctx: Ctx, effects: Effect[], src: EffectSource): string[]
         if (uids.length) {
           emit(ctx, { type: 'created', uids });
           texts.push(`${uids.length} × ${tileName(c, e.what)}`);
+        }
+        break;
+      }
+      case 'becomesChosenTool': {
+        // The set's cells were just emptied. Its middle (all but the two ends of the line) waits in place for your
+        // choice, unable to match, so nothing falls into it; the ends refill as usual.
+        const cells = [...(src.cells ?? [])].sort((a, b) => a.y - b.y || a.x - b.x).slice(1, -1);
+        const ref = src.sourceTile ?? { kind: 'junk' as const, id: 'tolerance' };
+        const uids: number[] = [];
+        for (const q of cells) {
+          const t = createTile(ctx, ref);
+          if (!t) continue;
+          t.choosing = true;
+          s.board.cells[idx(s.board, q.x, q.y)] = t;
+          uids.push(t.uid);
+        }
+        if (uids.length) {
+          s.pending.push({ target: { type: 'chooseTool' }, damage: 0, source: src.source, ...(src.sourceTile && { sourceTile: src.sourceTile }), becomes: uids });
+          texts.push(`${uids.length} × a tool of your choice`);
         }
         break;
       }
@@ -1277,6 +1296,7 @@ export function useAbility(state: BattleState, index: number, c: Content): Battl
 export function placementCells(s: BattleState, pl: Placement, at: Pos, orientation: 'h' | 'v' = 'h', allowEmpty = false): Pos[] | null {
   const b = s.board;
   const t = pl.target;
+  if (t.type === 'chooseTool') return null; // a choice of tool, not a place on the board (chooseTool)
   let cells: Pos[];
   if (t.type === 'shape') cells = t.cells.map((o) => ({ x: at.x + o.x, y: at.y + o.y }));
   else if (t.type === 'line') cells = Array.from({ length: t.length }, (_, i) => (orientation === 'h' ? { x: at.x + i, y: at.y } : { x: at.x, y: at.y + i }));
@@ -1296,6 +1316,7 @@ export function placementCells(s: BattleState, pl: Placement, at: Pos, orientati
 export function pendingGroupSize(s: BattleState): number {
   const first = s.pending[0];
   if (!first) return 0;
+  if (first.target.type === 'chooseTool') return 1; // each Tolerance set is its own choice
   if (first.target.type === 'line') return 1;
   // Identical placements only: two sets of one tool can have different shapes, and each shape is aimed on its own.
   const same = (p: Placement) => JSON.stringify(p.target) === JSON.stringify(first.target) && p.source === first.source && p.damage === first.damage
@@ -1344,6 +1365,34 @@ function applyPlacement(ctx: Ctx, pl: Placement, at: Pos, orientation: 'h' | 'v'
   if (uids.length) emit(ctx, { type: 'created', uids });
 }
 
+/**
+ * Tolerance: the next pending placement is a choice of tool. The set's waiting middle tiles become a tile of this
+ * battle tool (by instance uid), in place, and the battle carries on (new sets they make go off as usual).
+ */
+export function chooseTool(state: BattleState, toolUid: string, c: Content): BattleResult {
+  const pl = state.pending[0];
+  if (state.phase !== 'placing' || pl?.target.type !== 'chooseTool') throw new Error('No tool to choose');
+  if (!state.tools[toolUid]) throw new Error('Unknown tool');
+  const ctx = begin(state, c);
+  const s = ctx.s;
+  s.pending.shift();
+  const uids: number[] = [];
+  for (const uid of pl.becomes ?? []) {
+    const i = s.board.cells.findIndex((t) => t?.uid === uid);
+    if (i < 0) continue; // broken or gone meanwhile
+    const t = createTile(ctx, { kind: 'tool', id: s.tools[toolUid].toolId, uid: toolUid });
+    if (!t) continue;
+    s.board.cells[i] = t;
+    uids.push(t.uid);
+  }
+  if (uids.length) {
+    emit(ctx, { type: 'created', uids });
+    emit(ctx, { type: 'effect', source: pl.source, text: `${pl.source}: ${uids.length} × ${s.tools[toolUid].name}` });
+  }
+  if (!checkVictory(ctx)) proceed(ctx);
+  return finish(ctx);
+}
+
 /** Resolve the next pending placement at `at`. */
 export function place(state: BattleState, at: Pos, c: Content, orientation: 'h' | 'v' = 'h'): BattleResult {
   return placeGroup(state, [at], c, orientation, 1);
@@ -1355,6 +1404,7 @@ export function place(state: BattleState, at: Pos, c: Content, orientation: 'h' 
  */
 export function placeGroup(state: BattleState, targets: Pos[], c: Content, orientation: 'h' | 'v' = 'h', count = pendingGroupSize(state)): BattleResult {
   if (state.phase !== 'placing' || state.pending.length === 0) throw new Error('Nothing to place');
+  if (state.pending[0].target.type === 'chooseTool') throw new Error('Choose a tool');
   if (targets.length !== count || count > pendingGroupSize(state)) throw new Error(`Choose ${count} target${count > 1 ? 's' : ''}`);
   targets.forEach((at, i) => {
     if (!placementCells(state, state.pending[i], at, orientation)) throw new Error("It doesn't fit there");

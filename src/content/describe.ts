@@ -122,6 +122,8 @@ export function effectRows(e: Effect, depth: number, bonusDmg = 0): AttrRow[] {
     }
     case 'becomes':
       return [{ depth, parts: ['Becomes ', e.what, ' (in place, nothing falls)'] }];
+    case 'becomesChosenTool':
+      return [{ depth, parts: ['The middle of this set becomes a Tool of your choice'] }];
     case 'clearsSelf':
       return [{ depth, parts: ['Clears self'] }];
     case 'removeSelf':
@@ -287,6 +289,7 @@ function effectSummary(e: Effect): string {
     case 'gain': return `+${amountText(e.amount)} ${e.what === 'moves' ? 'moves' : GAIN_LABEL[e.what]}`;
     case 'create': return 'Create a tile';
     case 'becomes': return 'Becomes another tile';
+    case 'becomesChosenTool': return 'Becomes a tool of your choice';
     case 'clearsSelf': return 'Nothing';
     case 'removeSelf': return 'Leaves the board';
   }

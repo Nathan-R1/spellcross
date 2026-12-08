@@ -372,13 +372,16 @@ export function validateLoadout(player: Player, loadout: string[], c: Content) {
 }
 
 /**
- * The junk options for a fight: the union, in order, of the junk lists of its modifiers that have one; otherwise
- * config.junk. Each is a junk id or a blessing id (Stone).
+ * The junk options for a fight: the union, in order, of the junk lists of its modifiers that have one (otherwise
+ * config.junk), then every modifier's addJunk (Repetitive: Tolerance). Each is a junk id or a blessing id (Stone).
  */
 export function junkOptions(c: Content, modifiers?: readonly string[]): string[] {
   const out: string[] = [];
   for (const id of modifiers ?? []) for (const j of c.fightModifiers[id]?.junk ?? []) if (!out.includes(j)) out.push(j);
-  return out.length ? out : [...c.config.junk];
+  if (!out.length) out.push(...c.config.junk);
+  // Then any modifier's additions (Repetitive: Tolerance).
+  for (const id of modifiers ?? []) for (const j of c.fightModifiers[id]?.addJunk ?? []) if (!out.includes(j)) out.push(j);
+  return out;
 }
 
 /** How many junk options a fight takes: config.junkSlots, or all of them when there are fewer. */

@@ -24,12 +24,12 @@ export const tc: Content = {
  * Board letters. Tools use createPlayer()'s uids in starting order:
  *   F Fasting (t1)  P Prayer (t2)  T Thanksgiving (t3)  W The Word (t4)  R Prophecy (t5)  V Worship (t6)
  *   K Preaching (t7)  A Anoint (t8)  L Fellowship (t9)
- *   i Time  s Space  m Mud  c Community  O Stone  X Worry  G Greed (3 HP)  D Depression (2 HP)  Y Grief (10 HP)
+ *   i Time  s Space  m Mud  n Tolerance  c Community  O Stone  X Worry  G Greed (3 HP)  D Depression (2 HP)  Y Grief (10 HP)
  */
 const LETTER: Record<string, { kind: Tile['kind']; id: string; hp?: number }> = {
   F: { kind: 'tool', id: 't1' }, P: { kind: 'tool', id: 't2' }, T: { kind: 'tool', id: 't3' }, W: { kind: 'tool', id: 't4' }, R: { kind: 'tool', id: 't5' },
   V: { kind: 'tool', id: 't6' }, K: { kind: 'tool', id: 't7' }, A: { kind: 'tool', id: 't8' }, L: { kind: 'tool', id: 't9' },
-  i: { kind: 'junk', id: 'time' }, s: { kind: 'junk', id: 'space' }, m: { kind: 'junk', id: 'mud' }, c: { kind: 'blessing', id: 'community' },
+  i: { kind: 'junk', id: 'time' }, s: { kind: 'junk', id: 'space' }, m: { kind: 'junk', id: 'mud' }, n: { kind: 'junk', id: 'tolerance' }, c: { kind: 'blessing', id: 'community' },
   O: { kind: 'blessing', id: 'stone', hp: 3 }, X: { kind: 'enemy', id: 'worry' }, G: { kind: 'enemy', id: 'greed', hp: 3 },
   D: { kind: 'enemy', id: 'depression', hp: 2 }, Y: { kind: 'enemy', id: 'grief', hp: 10 },
 };

@@ -49,6 +49,9 @@ export const tools: Record<string, ToolDef> = {
 export const junk: Record<string, JunkDef> = {
   time: { id: 'time', name: 'Time', description: '', icon: 'junk/time.svg', color: '#a58fc9', ...T,
     triggers: { setFormed: [{ type: 'attack', targets: { type: 'chooseAnywhere', count: 1 }, dmg: 1, dmgPerTiles: 3 }] } },
+  // Repetitive fights: not in config.junk, so only a fight modifier offers it.
+  tolerance: { id: 'tolerance', name: 'Tolerance', description: '', icon: 'junk/tolerance.svg', color: '#c9a86a', ...T,
+    triggers: { setFormed: [{ type: 'becomesChosenTool' }] } },
   // No setFormed: Space never forms sets, so only damage clears it.
   space: { id: 'space', name: 'Space', description: 'Never forms sets. Only damage clears it.', icon: 'junk/space.svg', color: '#9aa3ad', ...T, triggers: {} },
 };

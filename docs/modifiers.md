@@ -14,11 +14,15 @@ Content: `src/content/modifiers.ts`. Types: `FightModifierDef` and `TileModifier
 
 ## 1. Fight modifiers
 
-| Fight modifier | What it does |
-|---|---|
-| **Mountainous** | The junk options are **Space** and **Stone**, nothing else. Stone is a blessing (3 HP, never forms sets), not junk, but it counts as a junk option here |
-| **Windy** | Space tiles are **Temporary** |
-| **Relentless** | Every enemy tile is **Unhealthy** |
+| Fight modifier | Rating | What it does |
+|---|---|---|
+| **Mountainous** | 0 | The junk options are **Space** and **Stone**, nothing else. Stone is a blessing (3 HP, never forms sets), not junk, but it counts as a junk option here |
+| **Windy** | +1 | Space tiles are **Temporary** |
+| **Relentless** | -1 | Every enemy tile is **Unhealthy** |
+| **Repetitive** | +1 | **Tolerance** is one of the junk options (with Time and Space: 3 options for 2 slots, so a real choice) |
+
+**Rating** (`rating`): how good or bad the modifier makes the fight for you. Positive helps, negative hurts, and they
+add up, so a -10 fight is far worse than a 0 one. Nothing uses it yet.
 
 Where they come from: rolled onto roads and trails on the map (docs/spec.md § 3.1), or picked by hand in the main
 menu's **Fight** (quick fight): under the enemies, a **Modifiers** grid toggles any number of them on, and they're
@@ -27,6 +31,7 @@ active for the enemy you then pick.
 A fight modifier can:
 
 - **`junk`**: replace the fight's junk options (§3);
+- **`addJunk`**: add to them, after any replacement (Repetitive: Tolerance);
 - **`tileMods`**: give a tile modifier to every tile of a kind (`{ kind: 'enemy', mod: 'unhealthy' }`), or only to
   one tile of that kind (`{ kind: 'junk', id: 'space', mod: 'temporary' }`; for tools, `id` is the tool's id).
 
@@ -52,7 +57,10 @@ Rules (`src/engine/combat.ts`):
 
 The junk in a fight's pool is `BattleSetup.junk` (the junk chosen on battle prep, `config.junkSlots` of them), else
 `config.junk` (Time, Space). A fight modifier's `junk` replaces the options the player chooses from; the run flow
-passes the chosen ones in `BattleSetup.junk` (the engine doesn't read the modifier's `junk` itself).
+passes the chosen ones in `BattleSetup.junk` (the engine doesn't read the modifier's `junk` itself). The options are
+`junkOptions` in `src/engine/run.ts`: the union of the modifiers' `junk` lists (or `config.junk` when none replaces
+them), then every modifier's `addJunk`. With more options than slots, battle prep lets you choose; otherwise they're
+all taken and locked.
 
 - An option is a **junk id**, or a **blessing id** (Mountainous: Stone): looked up in `content.junk` first, then
   `content.blessings`. An unknown id throws, as does an unknown fight modifier.
