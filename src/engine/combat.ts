@@ -294,6 +294,8 @@ export function createBattle(setup: BattleSetup, c: Content): BattleResult {
     ...junk.map((j) => ({ ...j, weight: c.config.pool.junk / junk.length })),
   ];
   const { width, height } = c.config.board;
+  // Fight modifiers can change moves per turn (Exhausting: -1). Never below 1.
+  const movesPerTurn = Math.max(1, setup.player.movesPerTurn + modifiers.reduce((n, m) => n + (c.fightModifiers[m]?.movesPerTurn ?? 0), 0));
   const s: BattleState = {
     board: { width, height, cells: Array.from({ length: width * height }, () => null) },
     enemyId: enemy.id,
@@ -303,9 +305,9 @@ export function createBattle(setup: BattleSetup, c: Content): BattleResult {
     modifiers,
     player: {
       hp: setup.player.hp, maxHp: setup.player.maxHp, block: 0, critical: 0, foresight: 0, momentum: 0,
-      movesPerTurn: setup.player.movesPerTurn, abilities: structuredClone(setup.player.abilities),
+      movesPerTurn, abilities: structuredClone(setup.player.abilities),
     },
-    movesLeft: setup.player.movesPerTurn,
+    movesLeft: movesPerTurn,
     round: 1,
     phase: 'player',
     stage: 'player',

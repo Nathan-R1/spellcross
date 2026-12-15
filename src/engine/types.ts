@@ -169,6 +169,8 @@ export interface FightModifierDef {
   replaceJunk?: Record<string, string>;
   /** More junk taken into the fight: config.junkSlots + this (Rested: +1). */
   junkSlots?: number;
+  /** Moves per turn this fight, added to yours (Exhausting: -1, so 3 becomes 2). Never below 1. */
+  movesPerTurn?: number;
   /** Tile modifiers given to every matching tile in this fight, whenever it's made (`id` omitted: every tile of that kind). */
   tileMods?: { kind: TileKind; id?: string; mod: string }[];
 }

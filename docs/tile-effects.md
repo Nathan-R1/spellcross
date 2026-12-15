@@ -47,7 +47,7 @@ the other. A trigger with no effects is **hidden**: there is never an "N/A" or "
 | **At bottom** | Each enemy turn the tile spends on the bottom row | Worry, Greed, Depression, Grief |
 | **On use** | An ability is used | Abilities |
 | **On link** | A set forms next to it (a **linked** tile). Links don't chain, and a tile links to the first set in reading order | Energy |
-| **On swap** | You swap it. Each swapped tile that has it fires once, after the swap and before any set resolves | Burning, Exhausting (tile modifiers) |
+| **On swap** | You swap it. Each swapped tile that has it fires once, after the swap and before any set resolves | Burning (tile modifiers) |
 
 Planned, not built yet: **Start of your turn**, **When broken**
 (the tile's own death).

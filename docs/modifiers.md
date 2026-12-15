@@ -23,7 +23,7 @@ Content: `src/content/modifiers.ts`. Types: `FightModifierDef` and `TileModifier
 | **Rested** | +2 | Take **1 more junk** into the fight (3 instead of 2), and **Energy** is one of the junk options |
 | **Hasty** | -1 | Every enemy tile is **Hasty** |
 | **Worldly** | -2 | Every enemy tile is **Burning** |
-| **Exhausting** | -1 | Every tile that isn't a tool (junk, blessings, enemy tiles) is **Exhausting** |
+| **Exhausting** | -3 | **1 fewer move each turn** (`movesPerTurn: -1`: 3 becomes 2, never below 1). (Until 2026-12-15: a tile modifier making non-tools cost an extra move to swap) |
 
 **Rating** (`rating`): how good or bad the modifier makes the fight for you. Positive helps, negative hurts, and they
 add up, so a -10 fight is far worse than a 0 one. Nothing uses it yet.
@@ -37,6 +37,7 @@ A fight modifier can:
 - **`junk`**: replace the fight's junk options (§3);
 - **`replaceJunk`**: swap single options (Mountainous: `{ time: 'stone' }`);
 - **`junkSlots`**: take more junk into the fight (Rested: +1);
+- **`movesPerTurn`**: change moves per turn (Exhausting: -1; never below 1);
 - **`addJunk`**: add to them, after any replacement (Repetitive: Tolerance);
 - **`tileMods`**: give a tile modifier to every tile of a kind (`{ kind: 'enemy', mod: 'unhealthy' }`), or only to
   one tile of that kind (`{ kind: 'junk', id: 'space', mod: 'temporary' }`; for tools, `id` is the tool's id).
@@ -49,7 +50,6 @@ A fight modifier can:
 | **Unhealthy** | +1 HP (HP and max HP) |
 | **Hasty** | +1 Speed (`speedBonus`): one more step each enemy turn. The board's arrows and the sim bot use it (`tileSpeed`) |
 | **Burning** | On swap: Attack (You, Dmg 1). Swapping it hurts you at once; swapping two Burning tiles, 2 (Block absorbs it) |
-| **Exhausting** | On swap: Gain Moves -1. Swapping it costs 1 more move; two Exhausting tiles, 2 more. Moves never go below 0, and running out ends your turn |
 
 Rules (`src/engine/combat.ts`):
 

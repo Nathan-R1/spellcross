@@ -73,6 +73,6 @@ describe('Repetitive and modifier ratings', () => {
 
   it('every fight modifier has a rating', () => {
     const r = Object.fromEntries(Object.values(content.fightModifiers).map((m) => [m.id, m.rating]));
-    expect(r).toEqual({ mountainous: 0, windy: 1, relentless: -1, rested: 2, hasty: -1, worldly: -2, exhausting: -1, repetitive: 1 });
+    expect(r).toEqual({ mountainous: 0, windy: 1, relentless: -1, rested: 2, hasty: -1, worldly: -2, exhausting: -3, repetitive: 1 });
   });
 });

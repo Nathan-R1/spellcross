@@ -69,17 +69,16 @@ describe('Worldly', () => {
 });
 
 describe('Exhausting', () => {
-  it("every tile that isn't a tool is Exhausting: swapping one costs 1 more move, two cost 2; never below 0", () => {
-    // 5 moves, so neither swap runs out (running out starts the enemy turn, which refills them).
-    const s = makeBattle({ rows: board({ 7: 'msmsPsms' }), modifiers: ['exhausting'], state: (x) => { x.movesLeft = 5; } });
-    expect(at(s, 0, 7)?.mods).toEqual(['exhausting']);
-    expect(at(s, 4, 7)?.mods).toBeUndefined(); // tools aren't
-    const junkTool = playerMove(s, { x: 3, y: 7 }, { x: 4, y: 7 }, c).state;
-    expect(junkTool.movesLeft).toBe(s.movesLeft - 2);
-    const junkJunk = playerMove(s, { x: 0, y: 7 }, { x: 1, y: 7 }, c).state;
-    expect(junkJunk.movesLeft).toBe(s.movesLeft - 3);
-    const last = { ...structuredClone(s), movesLeft: 1 };
-    const out = playerMove(last, { x: 0, y: 7 }, { x: 1, y: 7 }, c);
-    expect(out.state.movesLeft).toBe(3); // 0 left, so the enemy turn ran and a new turn began
+  it('1 fewer move each turn: 3 becomes 2, from the first turn and every turn after; tiles get no modifier', () => {
+    const p = createPlayer(content);
+    const mk = (modifiers: string[]) => createBattle({ player: p, enemyId: 'harder_choices', loadout: p.tools.slice(0, 3).map((t) => t.uid), seed: 3, modifiers }, content).state;
+    const plain = mk([]);
+    const s = mk(['exhausting']);
+    expect(plain.movesLeft).toBe(3);
+    expect(s.player.movesPerTurn).toBe(2);
+    expect(s.movesLeft).toBe(2);
+    expect(s.board.cells.some((t) => t?.mods?.length)).toBe(false);
+    const next = endTurn(s, content).state;
+    if (!next.outcome && next.phase === 'player') expect(next.movesLeft).toBe(2);
   });
 });
