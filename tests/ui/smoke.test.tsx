@@ -265,6 +265,16 @@ describe('UI smoke', () => {
     expect(useStore.getState().run!.battle!.board.cells[57]?.uid).toBe(waiting);
     // The battle's tools, one button each.
     expect(document.querySelectorAll('.tool-choice-btn')).toHaveLength(3);
+    // The waiting tile is marked on the board (lasting, not just a flash): an outline and a "?".
+    const marked = [...document.querySelectorAll('.tile.choosing')];
+    expect(marked).toHaveLength(1);
+    expect(marked[0].getAttribute('aria-label')).toMatch(/row 8 col 2, waiting for your choice of tool/);
+    expect(marked[0].querySelector('.choose-mark')?.textContent).toBe('?');
+    // Pointing at a tool previews it on the waiting tile; leaving clears it.
+    fireEvent.pointerEnter(screen.getByLabelText('Choose Prayer'));
+    await waitFor(() => expect(document.querySelector('.tile.choosing .choose-ghost [aria-label="Prayer"]')).toBeTruthy());
+    fireEvent.pointerLeave(screen.getByLabelText('Choose Prayer'));
+    await waitFor(() => expect(document.querySelector('.tile.choosing .choose-ghost')).toBeNull());
     fireEvent.click(screen.getByLabelText('Choose Prayer'));
     await waitFor(() => expect(useStore.getState().run!.battle!.pending.some((p) => p.target.type === 'chooseTool')).toBe(false));
     expect(useStore.getState().run!.battle!.board.cells.some((t) => t?.uid === waiting)).toBe(false);

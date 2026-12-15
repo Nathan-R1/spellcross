@@ -91,6 +91,7 @@ export function BattleScreen() {
   const pending = view.phase === 'placing' && !busy ? view.pending : null;
   // Tolerance: a choice of tool (in the instruction panel), not a place on the board.
   const choosing = pending?.target.type === 'chooseTool' ? pending : null;
+  const [toolPreview, setToolPreview] = useState<string | null>(null);
   const group = pending ? pendingGroupSize(battle) : 0;
   const targets = pending ? taps.map((t) => anchorFor(pending, t, orientation)) : [];
   // Aiming a big shape: blank selector cells around the board, so its centre can go off the edge. The board shrinks
@@ -122,7 +123,6 @@ export function BattleScreen() {
   };
 
   const highlight = new Set<number>(current?.type === 'matched' || current?.type === 'shining' || current?.type === 'created' || current?.type === 'locked' || current?.type === 'strengthened' ? current.uids : []);
-  for (const uid of choosing?.becomes ?? []) highlight.add(uid); // the tiles waiting for your choice
   const hurt = new Set<number>(current?.type === 'damaged' || current?.type === 'removed' ? current.uids : []);
   const [enemyInfo, setEnemyInfo] = useState(false);
   const enemy = content.enemies[battle.enemyId];
@@ -132,7 +132,7 @@ export function BattleScreen() {
   const danger = useMemo(() => (busy ? new Set<number>() : incomingHits(battle, content)), [battle, busy]);
 
   const board = (
-    <BoardView view={view} battle={battle} tile={boardTile} margin={margin}
+    <BoardView view={view} battle={battle} tile={boardTile} margin={margin} choosePreview={choosing ? toolPreview : null}
       offBoard={pending && !choosing ? targets.flatMap((t) => shapeCells(pending, t, orientation)) : []} selection={selection} preview={preview} ghost={pending?.onDestroy ? describeTile(pending.onDestroy).icon : null} placing={!!pending && !choosing} buff={!!pending && pending.damage === 0 && pending.apply === 'strengthen'} applyMark={pending?.apply === 'locked' ? '🔒' : pending?.apply === 'strengthen' ? `+${pending.applyAmount ?? 1}` : ''} highlight={highlight} hurt={hurt} danger={danger}
       onTap={onTap} onLong={(t) => openTile(tileRef(t, battle), t)} />
   );
@@ -152,7 +152,7 @@ export function BattleScreen() {
               {pending?.sourceTile && <TileIcon tile={pending.sourceTile} size={34} battle={battle} />}
             </span>
             {choosing ? (
-              <ToolChoice battle={battle} source={choosing.source} n={choosing.becomes?.length ?? 1} onChoose={chooseTool} />
+              <ToolChoice battle={battle} source={choosing.source} n={choosing.becomes?.length ?? 1} onChoose={(uid) => { setToolPreview(null); chooseTool(uid); }} onPreview={setToolPreview} />
             ) : pending ? (
               <PlacingBanner pending={pending} group={group} chosen={targets.length} orientation={orientation} onOrientation={setOrientation}
                 onContinue={confirm} onAgain={() => setPickState(null)} />
@@ -264,13 +264,18 @@ export function anchorFor(p: Placement, tap: Pos, orientation: 'h' | 'v'): Pos {
 }
 
 /** Tolerance: pick the tool the waiting middle of the set becomes, from this battle's tools. */
-function ToolChoice({ battle, source, n, onChoose }: { battle: BattleState; source: string; n: number; onChoose: (uid: string) => void }) {
+function ToolChoice({ battle, source, n, onChoose, onPreview }: {
+  battle: BattleState; source: string; n: number; onChoose: (uid: string) => void;
+  /** The tool a button is pointed at (hover or focus), previewed on the waiting tiles; null when none. */
+  onPreview: (uid: string | null) => void;
+}) {
   return (
     <div className="placing instruction-text">
-      <span><b>{source}: choose a Tool</b> <span className="dim">({n} tile{n > 1 ? 's' : ''} become{n > 1 ? '' : 's'} it)</span></span>
+      <span><b>{source}: choose a Tool</b> <span className="dim">(the {n === 1 ? 'tile' : `${n} tiles`} marked <b className="choose-mark-text">?</b> on the board become{n === 1 ? 's' : ''} it)</span></span>
       <span className="tool-choice">
         {Object.values(battle.tools).map((t) => (
-          <button key={t.uid} className="btn tool-choice-btn" onClick={() => onChoose(t.uid)} aria-label={`Choose ${t.name}`}>
+          <button key={t.uid} className="btn tool-choice-btn" onClick={() => onChoose(t.uid)} aria-label={`Choose ${t.name}`}
+            onPointerEnter={() => onPreview(t.uid)} onPointerLeave={() => onPreview(null)} onFocus={() => onPreview(t.uid)} onBlur={() => onPreview(null)}>
             <TileIcon tile={{ kind: 'tool', id: t.toolId, uid: t.uid }} size={28} battle={battle} />
             <span>{t.name}</span>
           </button>
@@ -303,8 +308,10 @@ function PlacingBanner({ pending, group, chosen, orientation, onOrientation, onC
   );
 }
 
-function BoardView({ view, battle, tile, margin, offBoard, selection, preview, ghost, placing, buff, applyMark, highlight, hurt, danger, onTap, onLong }: {
+function BoardView({ view, battle, tile, margin, offBoard, selection, preview, ghost, placing, buff, applyMark, highlight, hurt, danger, choosePreview, onTap, onLong }: {
   view: ViewSnapshot; battle: BattleState; tile: number;
+  /** Tolerance: the battle tool (uid) being pointed at in the choice, shown faintly on the waiting tiles. */
+  choosePreview?: string | null;
   /** Selector cells around the board while aiming a big shape (not real cells: only for tapping). */
   margin: number; offBoard: Pos[]; selection: Pos | null; preview: ReturnType<typeof previewPlacements> | null; ghost: string | null;
   /** A buff (Anoint: Strengthen, no damage) aims in green; a debuff (damage, Locked) in red. */
@@ -338,7 +345,8 @@ function BoardView({ view, battle, tile, margin, offBoard, selection, preview, g
           <TileView key={t.uid} t={t} inAim={area.has(i)} battle={battle} x={x} y={y} tile={tile} selected={!!sel}
             aimed={!!preview?.damage.has(t.uid)} applyMark={applyMark} locked={isLocked(t, view.round)}
             incoming={preview?.damage.get(t.uid) ?? 0} breaks={!!preview?.deleted.has(t.uid)} ghost={preview?.deleted.has(t.uid) ? ghost : null}
-            matched={highlight.has(t.uid)} hurt={hurt.has(t.uid)} danger={danger.has(t.uid)} active={firing.has(i) && !leavesOnly(i)} leaving={firing.has(i) && leavesOnly(i)} onTap={() => onTap(x, y)} onLong={() => onLong(t)} />
+            matched={highlight.has(t.uid)} hurt={hurt.has(t.uid)} danger={danger.has(t.uid)} active={firing.has(i) && !leavesOnly(i)} leaving={firing.has(i) && leavesOnly(i)}
+            chooseAs={t.choosing && choosePreview ? battle.tools[choosePreview]?.toolId ?? null : null} onTap={() => onTap(x, y)} onLong={() => onLong(t)} />
         );
       })}
       {[...area].map((i) => {
@@ -369,19 +377,23 @@ export function tileLook(t: Tile, battle: BattleState) {
   return describeTile(tileRef(t, battle), { battle });
 }
 
-function TileView({ t, inAim, battle, x, y, tile, selected, aimed, applyMark, locked, incoming, breaks, ghost, matched, hurt, danger, active, leaving, onTap, onLong }: {
+function TileView({ t, inAim, battle, x, y, tile, selected, aimed, applyMark, locked, incoming, breaks, ghost, matched, hurt, danger, active, leaving, chooseAs, onTap, onLong }: {
   t: Tile; inAim: boolean; battle: BattleState; x: number; y: number; tile: number; selected: boolean; aimed: boolean; applyMark: string; locked: boolean;
-  incoming: number; breaks: boolean; ghost: string | null; matched: boolean; hurt: boolean; danger: boolean; active: boolean; leaving: boolean; onTap: () => void; onLong: () => void;
+  incoming: number; breaks: boolean; ghost: string | null; matched: boolean; hurt: boolean; danger: boolean; active: boolean; leaving: boolean;
+  /** Tolerance: the tool (its id) this waiting tile would become, while you point at it in the choice. */
+  chooseAs?: string | null;
+  onTap: () => void; onLong: () => void;
 }) {
+  const becomes = chooseAs ? content.tools[chooseAs] : null;
   const press = useLongPress(onTap, onLong);
   const look = tileLook(t, battle);
   const enemy = t.kind === 'enemy' ? content.enemyTiles[t.id] : null;
   const supportive = t.kind === 'tool' && (battle.tools[t.id]?.fruit.kindness ?? 0) > 0;
   const shining = t.kind === 'tool' && (battle.tools[t.id]?.fruit.joy ?? 0) > 0;
   return (
-    <div className={`tile ${t.kind} ${selected ? 'selected' : ''} ${matched ? 'matched' : ''} ${aimed ? 'aimed' : ''} ${inAim ? 'in-aim' : ''} ${hurt ? 'hurt' : ''} ${danger ? 'danger' : ''} ${active ? 'active' : ''} ${leaving ? 'leaving' : ''}`}
+    <div className={`tile ${t.kind} ${selected ? 'selected' : ''} ${matched ? 'matched' : ''} ${aimed ? 'aimed' : ''} ${inAim ? 'in-aim' : ''} ${hurt ? 'hurt' : ''} ${danger ? 'danger' : ''} ${active ? 'active' : ''} ${leaving ? 'leaving' : ''} ${t.choosing ? 'choosing' : ''}`}
       style={{ width: tile, height: tile, transform: `translate(${x * tile + 3}px, ${y * tile + 3}px)` }}
-      role="gridcell" aria-label={`${look.name}, row ${y + 1} col ${x + 1}${t.hp < t.maxHp ? ', damaged' : ''}${locked ? ', locked' : ''}${danger ? ', will hit you this enemy turn' : ''}${active ? ', activates at end of turn' : ''}${leaving ? ', leaves at end of turn' : ''}${t.strength ? `, strengthened +${t.strength}` : ''}`} {...press}>
+      role="gridcell" aria-label={`${look.name}, row ${y + 1} col ${x + 1}${t.hp < t.maxHp ? ', damaged' : ''}${locked ? ', locked' : ''}${danger ? ', will hit you this enemy turn' : ''}${active ? ', activates at end of turn' : ''}${leaving ? ', leaves at end of turn' : ''}${t.strength ? `, strengthened +${t.strength}` : ''}${t.choosing ? ', waiting for your choice of tool' : ''}`} {...press}>
       <div style={{ background: t.kind === 'tool' ? toolTint(look.color) : `linear-gradient(160deg, ${look.color}, ${shade(look.color)})` }}>
         <Asset path={look.icon} frame={look.frame} alt={look.name} color="transparent" />
         {supportive && <span className="linked" />}
@@ -394,6 +406,8 @@ function TileView({ t, inAim, battle, x, y, tile, selected, aimed, applyMark, lo
         {locked && <span className="locked" />}
         {(t.strength ?? 0) > 0 && <><span className="anointed" /><span className="strength"><img src={`/assets/${content.statuses.strengthen.icon}`} alt="" draggable={false} />+{t.strength}</span></>}
         {aimed && <span className="incoming">{incoming > 0 ? `−${incoming}` : ''}{applyMark}</span>}
+        {becomes && <span className="choose-ghost"><Asset path={becomes.icon} frame={becomes.frame} alt={becomes.name} color="transparent" /></span>}
+        {t.choosing && <span className="choose-mark">?</span>}
       </div>
     </div>
   );

@@ -317,6 +317,13 @@ h3 { font-size: calc(19px * var(--s)); }
 .tile .incoming { position: absolute; left: 1px; bottom: 0; font-size: 12px; font-weight: bold; color: #fff; background: var(--aim); border-radius: 6px; padding: 0 3px; }
 .tile .breaks { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 26px; color: #ff3b30; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .tile .stone-ghost { position: absolute; inset: 15%; background: center/contain no-repeat; opacity: 0.55; }
+/* Tolerance: tiles waiting for your choice of tool pulse gold with a "?"; pointing at a tool previews it on them. */
+.tile.choosing > div { animation: choosing-glow 1.1s ease-in-out infinite; }
+@keyframes choosing-glow { 0%,100% { box-shadow: inset 0 0 0 3px #ffd98a, 0 0 6px #ffd98a; } 50% { box-shadow: inset 0 0 0 4px #fff3c4, 0 0 16px 4px #ffd98a; } }
+.tile .choose-mark { position: absolute; top: 2px; right: 4px; font-weight: 700; font-size: 60%; color: #1a1208; background: #ffd98a; border-radius: 50%; width: 1.4em; height: 1.4em; line-height: 1.4em; text-align: center; box-shadow: 0 0 0 1px #1a1208; }
+.tile .choose-ghost { position: absolute; inset: 8%; display: flex; align-items: center; justify-content: center; opacity: 0.85; }
+.tile .choose-ghost > * { width: 100%; height: 100%; }
+.choose-mark-text { color: #ffd98a; }
 
 /* Enemy popup: each enemy tile type with how many are left; hold the icon for details. */
 .enemy-tile-counts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
